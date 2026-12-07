@@ -22,7 +22,8 @@ def status(path):
     except Exception as e: return 0, str(e).encode()
 for p in ['', 'index.html', 'privacy.html', 'manifest.webmanifest', 'sw.js',
           'icons/apple-touch-icon.png', 'icons/icon-192.png', 'icons/icon-512.png', 'icons/maskable-512.png',
-          'fonts/fonts.css', 'fonts/precache.json', 'fonts/OFL-IBMPlexSansKR.txt', 'fonts/OFL-BarlowCondensed.txt']:
+          'fonts/fonts.css', 'fonts/precache.json', 'fonts/OFL-IBMPlexSansKR.txt', 'fonts/OFL-BarlowCondensed.txt',
+          'homework-app/', 'homework-app/sw.js']:   # 같은 사이트의 숙제 알림장도 함께 배포되는지 (2026-12-07)
     s, _ = status(p); check(s == 200, f'{s} /{p}')
 s, body = status('.well-known/assetlinks.json')
 try: same = json.loads(body) == json.loads((ROOT / '.well-known/assetlinks.json').read_text())

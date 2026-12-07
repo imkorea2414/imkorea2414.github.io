@@ -49,6 +49,7 @@
 | `index.html` | 빌드 결과 (GitHub Pages가 서비스). 직접 고치지 않는다 |
 | `manifest.webmanifest`, `sw.js`, `icons/` | 설치·오프라인 (PWA). sw는 github.io/localhost에서만 등록. 캐시 `sr-v3`(2026-11-19, 글꼴 자체 제공): 페이지마다 따로 저장(앱 `/`·`/index.html`·`?source=app` → index.html, privacy.html은 따로), 같은 사이트 파일만 캐시 우선, 새 버전 설치 때 옛 캐시 삭제. 설치 때 `fonts/precache.json`의 글꼴 조각(앱 글자용 101개, 1.32MB)을 미리 저장(하나라도 실패하면 설치 안 됨 → 옛 버전 유지) — 처음 설치·업데이트 직후에도 오프라인 글꼴 보장 |
 | `fonts/` | 글꼴 자체 제공(2026-11-19): IBM Plex Sans KR 400·500·600, Barlow Condensed 500·600 woff2 288개(fontsource 5.3.0, unicode-range), `fonts.css`, 라이선스 `OFL-*.txt`(SIL OFL 1.1). Google Fonts 요청 없음. 화면은 바꾸기 전과 픽셀 동일 확인. `precache.json`은 `tools/build.py`가 index.html 글자로 만든다(CI가 최신인지 확인) |
+| `homework-app/` | **숙제 알림장 (속독 앱과 무관한 별도 웹 앱, 2026-11-26 main에 추가, 같은 사이트 `/homework-app/`)**. Supabase 사용, 자체 서비스 워커(scope `/homework-app/`, 캐시 `hw-…`, https에서만 등록). 속독 앱과 같은 origin이라 localStorage(`hw-*` vs `sr-proto-*`, 겹치지 않음)·Cache Storage를 함께 씀 → 2026-12-07 두 서비스 워커 모두 자기 접두사 캐시만 지우도록 수정(`tests/coexisttest.py`). 사이트 데이터 삭제 시 숙제 앱 로그인도 지워짐 |
 | `privacy.html` | 개인정보처리방침 (한/영, 2026-11-19 개정: 진도 기록·오프라인 저장·GitHub Pages 접속 정보 반영). 문의 이메일 tom307860@gmail.com (2026-11-19 사용자 제공, 통합 브랜치에 반영) |
 | `.well-known/assetlinks.json` | 업로드 키 SHA-256 들어 있음. Play 앱 서명 키 지문 추가 필요 |
 | `android/` | Bubblewrap 1.25.0으로 만든 TWA 프로젝트. 패키지 `io.github.imkorea2414.speedread`, targetSdk 36, minSdk 24 |
@@ -58,7 +59,7 @@
 | `tools/verify_live.py` | 배포된 사이트 검사: 서비스 파일·assetlinks 일치·오프라인·개발 문서와 삭제한 원전 이미지 404 |
 | `tools/serve_local.py` | 공개 배포 없이 실기기 확인용 로컬 서버(개발 도구, 11/20): Pages와 같은 서비스 파일만 `localhost:8765`에 띄움. Android는 USB + chrome://inspect 포트 포워딩으로 보안 출처(오프라인·화면 켜짐까지), `--lan`은 같은 Wi-Fi(보안 출처 아님: 서비스 워커·화면 켜짐 없음). 방법 비교는 `docs/실기기_최종_테스트.md` 0-1 |
 | `tools/gen-android.mjs` | android/ 재생성 스크립트 (로컬 서버 http://localhost:8765 필요, 아래 참고) |
-| `tests/*.py` | Playwright 시나리오 테스트. 전체: `python3 tests/run_all.py` (`BROWSER=webkit`이면 Safari 계열). 끝 줄 `ERR []`이면 통과(19개). `iiitest.py`는 사방훈련 4곳 + 1(순서·가장 어려운 곳·동점·중도 종료·그곳만 다시·예상 시간·백업 호환), `fontofflinetest.py`는 처음 설치·업데이트 뒤 오프라인 글꼴(앱 글자 전부, WebKit SKIP). `srcfixtest.py`는 원전 검증 뒤 수정(A-III 인용 없음, 참고 목표, 정리 시간, 사방훈련 4곳+1, 원전보다 긴 날 안내, R.E.I.). `compattest.py`는 기기 크기별 화면 넘침·훈련 틀 크기, `touchtest.py`는 터치 영역 44px·겹침(9개 화면 크기×한/영×라이트/다크), `swtest.py`는 오프라인 캐시(자체 서버, WebKit은 오프라인 단계 SKIP). `run_all.py`는 마지막 줄만 보므로 SKIP도 ok로 보인다 |
+| `tests/*.py` | Playwright 시나리오 테스트. 전체: `python3 tests/run_all.py` (`BROWSER=webkit`이면 Safari 계열). 끝 줄 `ERR []`이면 통과(20개). `coexisttest.py`는 숙제 알림장과 오프라인 캐시 공존(설치·서로 업데이트·오프라인, WebKit은 오프라인만 SKIP). `iiitest.py`는 사방훈련 4곳 + 1(순서·가장 어려운 곳·동점·중도 종료·그곳만 다시·예상 시간·백업 호환), `fontofflinetest.py`는 처음 설치·업데이트 뒤 오프라인 글꼴(앱 글자 전부, WebKit SKIP). `srcfixtest.py`는 원전 검증 뒤 수정(A-III 인용 없음, 참고 목표, 정리 시간, 사방훈련 4곳+1, 원전보다 긴 날 안내, R.E.I.). `compattest.py`는 기기 크기별 화면 넘침·훈련 틀 크기, `touchtest.py`는 터치 영역 44px·겹침(9개 화면 크기×한/영×라이트/다크), `swtest.py`는 오프라인 캐시(자체 서버, WebKit은 오프라인 단계 SKIP). `run_all.py`는 마지막 줄만 보므로 SKIP도 ok로 보인다 |
 | `tools/store_shots.py` | Play 스토어 그래픽·스크린샷 생성 → `docs/store/` |
 | `docs/` | **출시 계획(`출시_계획.md`, 11/16 개정)**, **최종 병합·기록 재작성(11/20 재시험·영향)·최종 빌드 준비(`최종_병합_및_실기기_테스트_계획.md`)**, **실기기 최종 테스트(11/20 중요도 순 P1~P3, 휴대폰 필수 12분 코스, 오류 기록 양식·수정 위치: `실기기_최종_테스트.md`)**, 저작권 문의 자료(`저작권_사용허락_문의.md`), 테스트 체크리스트(실기기·기기별), Play Console 입력값 초안, 스토어 등록정보 초안, 테스터 모집 자료, `store/` 이미지 |
 
@@ -119,6 +120,8 @@
 
 - **원전 확인 완료·수정 반영 (2026-11-19, 결과: `docs/원전_검증_결과.md`, 반영 내용은 4장)**. 확인 당시 내용: 48일 시간 배정은 과정별 시간전략 p.48·174·175와 일치(모형별 표와 다른 날은 안내 보강, "정리 및 상담활동" 미배정은 결정 필요), 단계 관문은 원전상 조건이 아닌 결과 설명(p.154 ⑲) → "참고 목표"로, 사방훈련은 4곳 모두 + 약한 곳 추가(p.73·111), C-III/D-III 방향은 현재 구현이 원전과 일치(화살표 모두 앞으로), R.E.I.는 9점 척도 × 10%(p.32 예시) → 현재 객관식 %와 다름, A-III 인용은 원전에 없음(모형 II 문구). 제2·3단계 실측값은 여전히 사용자 측정 필요. 모형 그림 쪽마다 저자 저작권 표시(2004, 1978)가 인쇄되어 있음
 - **Git 기록 재작성 (미승인)**: 2026-11-19 이전 커밋에 원전 스캔 이미지와 `count_check.py`의 원전 본문 5줄이 남아 있음. 계획은 `docs/최종_병합_및_실기기_테스트_계획.md` 4장 (11/20 임시 복제본 재시험 통과: 5개 브랜치 최종 파일 동일, 원전 0건, 백업 복구 확인. 사용자 컴퓨터에서 실행 기준)
+- **사용자 실기기 확인 (2026-12-07 보고, localhost 방법 A, `fab9ce4`)**: 최신 버전 접속, 1분 측정 790자/분, 문항 정답률 90%, 기록 저장, 새로고침 후 유지, C-III 4곳 + 1 → 정상. 결과는 `docs/실기기_최종_테스트.md` 맨 앞
+- **main에 숙제 알림장(11/26)이 들어와 통합 브랜치와 갈라졌음 → 2026-12-07 통합 브랜치에 main을 합침**(main 병합 아님)
 - **공개 사이트는 아직 main(옛 버전: 책 제목 표시·Google Fonts·sr-v1)**. B판·수정 사항은 main 병합·배포 승인 뒤 공개된다. Android 앱도 이 웹 주소를 보여 주므로 실기기 최종 테스트는 배포 뒤
 
 - 저작권 문의 메일 발송 여부: 사용 요소·허락 범위·저자/출판사 문안·미허락 시 대체 방안은 `docs/저작권_사용허락_문의.md` (연락처 미확보, 문의 전 Git 기록 재작성 권장)

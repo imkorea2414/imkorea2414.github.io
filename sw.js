@@ -31,13 +31,16 @@ self.addEventListener('install', e => {
     .then(() => self.skipWaiting()));
 });
 self.addEventListener('activate', e => {
-  e.waitUntil(caches.keys().then(ks => Promise.all(ks.filter(k => k !== VERSION).map(k => caches.delete(k))))
+  // Only this app's old caches (sr-…). The homework app (/homework-app/) shares this site's Cache Storage; its caches (hw-…) are left alone.
+  e.waitUntil(caches.keys().then(ks => Promise.all(ks.filter(k => k.startsWith('sr-') && k !== VERSION).map(k => caches.delete(k))))
     .then(() => self.clients.claim()));
 });
 self.addEventListener('fetch', e => {
   const req = e.request;
   if (req.method !== 'GET') return;
   const url = new URL(req.url);
+  // 숙제 알림장(/homework-app/)은 자기 서비스 워커가 따로 처리한다. 속독 앱 캐시에 섞이지 않게 그냥 통과.
+  if (url.pathname.startsWith('/homework-app/')) return;
   // Pages: network first so updates arrive, cache as fallback when offline.
   if (req.mode === 'navigate'){
     if (url.origin !== location.origin) return;

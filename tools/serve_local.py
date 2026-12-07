@@ -42,6 +42,7 @@ def main():
     for f in FILES:
         (site / f).parent.mkdir(parents=True, exist_ok=True); shutil.copy2(ROOT / f, site / f)
     shutil.copytree(ROOT / 'fonts', site / 'fonts')
+    if (ROOT / 'homework-app').is_dir(): shutil.copytree(ROOT / 'homework-app', site / 'homework-app')   # 같은 사이트의 숙제 알림장 (Pages와 같게)
     host = '0.0.0.0' if a.lan else '127.0.0.1'
 
     class Handler(http.server.SimpleHTTPRequestHandler):

@@ -4,9 +4,9 @@ name: App tests
 on:
   workflow_dispatch:
   push:
-    paths: ['src/**', 'tests/**', 'tools/build.py', 'index.html', 'sw.js', 'manifest.webmanifest', 'fonts/**', '.github/workflows/tests.yml']
+    paths: ['src/**', 'tests/**', 'tools/build.py', 'index.html', 'sw.js', 'manifest.webmanifest', 'fonts/**', 'homework-app/**', '.github/workflows/tests.yml']
   pull_request:
-    paths: ['src/**', 'tests/**', 'tools/build.py', 'index.html', 'sw.js', 'manifest.webmanifest', 'fonts/**', '.github/workflows/tests.yml']
+    paths: ['src/**', 'tests/**', 'tools/build.py', 'index.html', 'sw.js', 'manifest.webmanifest', 'fonts/**', 'homework-app/**', '.github/workflows/tests.yml']
 
 jobs:
   test:
