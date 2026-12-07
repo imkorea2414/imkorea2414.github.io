@@ -94,7 +94,13 @@ with sync_playwright() as p:
         except Exception as e: print('4 homework offline navigation failed:', str(e).splitlines()[0][:90])
         try: hw_ok = pg.evaluate("!document.querySelector('#dash') && location.pathname.startsWith('/homework-app/') && document.body.innerText.length > 0")
         except Exception: hw_ok = False
-        print('4 offline: speed app', app, '| font errors', ferr, '| homework page (not speed app)', hw_ok)
+        # 슬래시 없는 주소: 오프라인에서 속독 앱으로 바뀌면 안 된다 (브라우저 오프라인 화면은 괜찮음)
+        try:
+            pg.goto(base + 'homework-app'); pg.wait_for_timeout(300)
+            noslash_ok = not pg.evaluate("!!document.querySelector('#dash')")
+        except Exception: noslash_ok = True
+        check(noslash_ok, '4 /homework-app (no slash) offline opened the speed app')
+        print('4 offline: speed app', app, '| font errors', ferr, '| homework page (not speed app)', hw_ok, '| no-slash not speed app', noslash_ok)
         check(app and ferr == 0, f'4 speed offline app {app} font errors {ferr}')
         check(hw_ok, '4 homework offline page replaced by speed app or empty')
         ctx.set_offline(False)

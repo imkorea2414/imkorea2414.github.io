@@ -40,7 +40,8 @@ self.addEventListener('fetch', e => {
   if (req.method !== 'GET') return;
   const url = new URL(req.url);
   // 숙제 알림장(/homework-app/)은 자기 서비스 워커가 따로 처리한다. 속독 앱 캐시에 섞이지 않게 그냥 통과.
-  if (url.pathname.startsWith('/homework-app/')) return;
+  // 슬래시 없는 /homework-app 도 통과 (2026-12-07: 오프라인에서 속독 앱이 대신 열리던 문제)
+  if (url.pathname === '/homework-app' || url.pathname.startsWith('/homework-app/')) return;
   // Pages: network first so updates arrive, cache as fallback when offline.
   if (req.mode === 'navigate'){
     if (url.origin !== location.origin) return;

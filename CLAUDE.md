@@ -52,7 +52,7 @@
 | `homework-app/` | **숙제 알림장 (속독 앱과 무관한 별도 웹 앱, 2026-11-26 main에 추가, 같은 사이트 `/homework-app/`)**. Supabase 사용, 자체 서비스 워커(scope `/homework-app/`, 캐시 `hw-…`, https에서만 등록). 속독 앱과 같은 origin이라 localStorage(`hw-*` vs `sr-proto-*`, 겹치지 않음)·Cache Storage를 함께 씀 → 2026-12-07 두 서비스 워커 모두 자기 접두사 캐시만 지우도록 수정(`tests/coexisttest.py`). 사이트 데이터 삭제 시 숙제 앱 로그인도 지워짐 |
 | `privacy.html` | 개인정보처리방침 (한/영, 2026-11-19 개정: 진도 기록·오프라인 저장·GitHub Pages 접속 정보 반영). 문의 이메일 tom307860@gmail.com (2026-11-19 사용자 제공, 통합 브랜치에 반영) |
 | `.well-known/assetlinks.json` | 업로드 키 SHA-256 들어 있음. Play 앱 서명 키 지문 추가 필요 |
-| `android/` | Bubblewrap 1.25.0으로 만든 TWA 프로젝트. 패키지 `io.github.imkorea2414.speedread`, targetSdk 36, minSdk 24 |
+| `android/` | Bubblewrap 1.25.0으로 만든 TWA 프로젝트. 패키지 `io.github.imkorea2414.speedread`, targetSdk 36, minSdk 24. **2026-12-07: 인텐트 필터를 `/`, `/index.html`, `/privacy.html`로 제한**(같은 사이트 숙제 알림장 링크를 가로채지 않게). `tools/gen-android.mjs`로 재생성하면 사라지므로 다시 넣는다 |
 | `.github/workflows/android.yml` | 서명된 `.aab`/`.apk` 빌드 (secrets: KEYSTORE_BASE64, KEYSTORE_PASSWORD, KEY_PASSWORD 등록 완료). main·`claude/**` push 또는 수동 실행. 로그에 서명 인증서 SHA-256 표시. 마지막 빌드 **#6 (11/20, 통합 브랜치 `5820e5d`, versionCode 6, 서명 지문 = assetlinks 업로드 키, 사용자 승인: 빌드만 — Play 제출·공개 배포 미승인)**. 앱은 공개 웹 주소를 열므로 빌드만으로 최신 웹 기능을 검증한 것이 아님. `android/**`가 바뀔 때만 자동 실행 — **release-prep에 android 변경(`b6c2c40`)이 있어 main 병합 때 빌드가 자동 실행된다** (승인 전이면 워크플로 Disable, `docs/최종_병합_및_실기기_테스트_계획.md` 2·8장) |
 | `.github/workflows/tests.yml` | `src/**`·`tests/**`·`index.html`·`sw.js`·`manifest` 등이 바뀐 push에서 Chromium·WebKit 전체 시나리오 테스트 + index.html이 src와 맞는지 확인 (문서만 바뀌면 안 돈다) |
 | `.github/workflows/pages.yml` | Pages 배포(2026-11-19 준비): 서비스 파일만 배포(index.html, privacy.html, manifest, sw.js, icons 4개, `.well-known/assetlinks.json`, `fonts/` 폴더). 업로드 도구 v5는 기본적으로 점 폴더를 빼므로 `include-hidden-files: true` 필수. 배포 뒤 `tools/verify_live.py`로 실제 사이트 검사. 2026-11-19 Source를 "GitHub Actions"로 전환, 첫 수동 배포·검사 통과, main push 자동 배포 켬. 되돌리기: Source → "Deploy from a branch" main / (root) |
@@ -121,7 +121,8 @@
 - **원전 확인 완료·수정 반영 (2026-11-19, 결과: `docs/원전_검증_결과.md`, 반영 내용은 4장)**. 확인 당시 내용: 48일 시간 배정은 과정별 시간전략 p.48·174·175와 일치(모형별 표와 다른 날은 안내 보강, "정리 및 상담활동" 미배정은 결정 필요), 단계 관문은 원전상 조건이 아닌 결과 설명(p.154 ⑲) → "참고 목표"로, 사방훈련은 4곳 모두 + 약한 곳 추가(p.73·111), C-III/D-III 방향은 현재 구현이 원전과 일치(화살표 모두 앞으로), R.E.I.는 9점 척도 × 10%(p.32 예시) → 현재 객관식 %와 다름, A-III 인용은 원전에 없음(모형 II 문구). 제2·3단계 실측값은 여전히 사용자 측정 필요. 모형 그림 쪽마다 저자 저작권 표시(2004, 1978)가 인쇄되어 있음
 - **Git 기록 재작성 (미승인)**: 2026-11-19 이전 커밋에 원전 스캔 이미지와 `count_check.py`의 원전 본문 5줄이 남아 있음. 계획은 `docs/최종_병합_및_실기기_테스트_계획.md` 4장 (11/20 임시 복제본 재시험 통과: 5개 브랜치 최종 파일 동일, 원전 0건, 백업 복구 확인. 사용자 컴퓨터에서 실행 기준)
 - **사용자 실기기 확인 (2026-12-07 보고, localhost 방법 A, `fab9ce4`)**: 최신 버전 접속, 1분 측정 790자/분, 문항 정답률 90%, 기록 저장, 새로고침 후 유지, C-III 4곳 + 1 → 정상. 결과는 `docs/실기기_최종_테스트.md` 맨 앞
-- **main에 숙제 알림장(11/26)이 들어와 통합 브랜치와 갈라졌음 → 2026-12-07 통합 브랜치에 main을 합침**(main 병합 아님)
+- **main에 숙제 알림장(11/26)이 들어와 통합 브랜치와 갈라졌음 → 2026-12-07 통합 브랜치에 main을 합침**(main 병합 아님). 공존 점검·분리 방안·노출 줄이기는 `docs/최종_병합_및_실기기_테스트_계획.md` 9·10장
+- **Play 요건 공식 확인 (2026-12-07, 공식 도움말 원문)**: 2023-11-13 이후 개인 계정은 비공개 테스트 12명 이상·연속 14일 뒤 프로덕션 신청(질문 답변·테스트 피드백 요약), 심사 보통 7일 이내. 신규 앱 targetSdk 36(2026-08-31부터). 개발자 인증: Play 앱 99% 자동 등록, 남은 앱은 Play Console 홈에서 등록(2026-09-30 기한), 사용자 보호는 브라질·인도네시아·싱가포르·태국 2026-09-30, 전 세계 2027. 이 저장소용 개인 클라우드 환경 `imkorea2414.github.io`(공식 문서·배포 사이트 접속 허용)를 12/07 만듦
 - **공개 사이트는 아직 main(옛 버전: 책 제목 표시·Google Fonts·sr-v1)**. B판·수정 사항은 main 병합·배포 승인 뒤 공개된다. Android 앱도 이 웹 주소를 보여 주므로 실기기 최종 테스트는 배포 뒤
 
 - 저작권 문의 메일 발송 여부: 사용 요소·허락 범위·저자/출판사 문안·미허락 시 대체 방안은 `docs/저작권_사용허락_문의.md` (연락처 미확보, 문의 전 Git 기록 재작성 권장)
