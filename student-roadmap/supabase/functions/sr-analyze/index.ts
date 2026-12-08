@@ -1,4 +1,4 @@
-// 학생 진로·학습 분석: 교직원만 호출 가능. Claude API로 리포트 JSON을 만든다.
+// 학생 진로·학습 분석: 승인된 사용자(sr_can_access)만 호출 가능. Claude API로 리포트 JSON을 만든다.
 // 필요한 Secret: ANTHROPIC_API_KEY (Supabase 대시보드 > Edge Functions > Secrets)
 import { createClient } from "npm:@supabase/supabase-js@2";
 
@@ -80,8 +80,8 @@ Deno.serve(async (req) => {
   const sb = createClient(Deno.env.get("SUPABASE_URL")!, Deno.env.get("SUPABASE_ANON_KEY")!, {
     global: { headers: { Authorization: auth } },
   });
-  const { data: staff, error: staffErr } = await sb.rpc("is_staff");
-  if (staffErr || staff !== true) return json({ error: "교직원(teacher·admin) 계정만 분석할 수 있습니다." }, 403);
+  const { data: ok, error: accErr } = await sb.rpc("sr_can_access");
+  if (accErr || ok !== true) return json({ error: "승인된 계정만 분석할 수 있습니다." }, 403);
 
   const key = Deno.env.get("ANTHROPIC_API_KEY");
   if (!key) return json({ error: "ANTHROPIC_API_KEY가 아직 설정되지 않았습니다. Supabase > Edge Functions > Secrets에 추가해 주세요.", code: "no_key" }, 500);
