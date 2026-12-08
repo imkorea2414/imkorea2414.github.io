@@ -43,6 +43,7 @@
 
 | 경로 | 내용 |
 |---|---|
+| `student-roadmap/` | **별도 앱** (2026-12-08): 리뉴젠 학생 진로·학습 분석 웹앱 (교직원용, 리뉴젠 Supabase 사용). 속독 앱과 무관. sw.js·pages.yml에서 따로 처리 |
 | `src/template.html` | **앱 원본** (한 파일: HTML+CSS+JS). 여기를 고친다 |
 | `src/passages.json` | 측정·독서용 글 20편 (ko 10, en 10: 등대·꿀벌·종이·한글·소금·철새·시계·제주·현수교·도서관) + 문항 6개씩. `passages.py`와 같은 내용(둘 다 고친다) |
 | `tools/build.py` | `python3 tools/build.py` → `index.html` 생성 + JS 문법 검사 |

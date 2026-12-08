@@ -1,0 +1,189 @@
+// 리포트 렌더러: 선생님 화면(app.js)과 공유 화면(share.js)이 같이 씁니다.
+(function () {
+  const esc = (v) => String(v ?? "").replace(/[&<>"']/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[c]));
+  const arr = (v) => (Array.isArray(v) ? v : []);
+  const COLORS = ["#2f6fbf", "#d0483f", "#0b6e69", "#8a5cc7", "#e0a030", "#3a9a5b", "#c2549b"];
+  const LV = { focus: "검정고시 집중", base: "기초·고졸 과정", a: "고A", b: "고B 이상", gap: "계획 없음" };
+
+  function fmtDate(d) {
+    if (!d) return "-";
+    const x = new Date(d);
+    return `${x.getFullYear()}.${String(x.getMonth() + 1).padStart(2, "0")}.${String(x.getDate()).padStart(2, "0")}`;
+  }
+  function ym(s) {
+    const m = /^(\d{4})-(\d{1,2})/.exec(String(s || ""));
+    return m ? { y: +m[1], m: +m[2] } : null;
+  }
+
+  // ── 진학 로드맵 (슬라이드 스타일) ──
+  function roadmap(p, name, age) {
+    const sy = +p.startYear || new Date().getFullYear();
+    const ey = Math.max(+p.endYear || sy + 1, sy);
+    const M = (ey - sy + 1) * 12;
+    const idx = (s) => { const v = ym(s); return v ? (v.y - sy) * 12 + (v.m - 1) : null; };
+    const pos = (i) => Math.max(0, Math.min(100, (i / M) * 100));
+    const ageStart = +p.ageStart || +age || null;
+    const segs = arr(p.segments);
+    const subs = arr(p.subjects).length ? arr(p.subjects) : ["국어", "수학", "영어", "과학", "사회"];
+    const ROW = 46, GAP = 8;
+    let tl = "";
+    for (let i = 0; i <= ey - sy + 1; i++) {
+      const x = pos(i * 12);
+      tl += `<div class="rm-tick" style="left:${x}%;top:36px;height:104px"></div>`;
+      if (ageStart) tl += `<div class="rm-age" style="left:${x}%">${esc(ageStart + i)}</div>`;
+      tl += `<div class="rm-year" style="left:${x}%;top:146px">${esc(sy + i)}</div>`;
+    }
+    segs.forEach((s) => {
+      const a = idx(s.from), b = idx(s.to);
+      if (a == null || b == null) return;
+      if (a % 12) tl += `<div class="rm-tick" style="left:${pos(a)}%;top:70px;height:62px"></div>`;
+      tl += `<div class="rm-seg" style="left:${pos(a)}%;width:${pos(b + 1) - pos(a)}%">${esc(s.label)}</div>`;
+    });
+    tl = `<div class="rm-axis"></div>` + tl;
+    const c = p.current && idx(p.current.from) != null ? p.current : null;
+    if (c) {
+      const a = idx(c.from), b = idx(c.to) ?? a;
+      tl = tl.replace('<div class="rm-axis"></div>', `<div class="rm-axis"></div><div class="rm-cur" style="left:${pos(a)}%;width:${pos(b + 1) - pos(a)}%"></div>`);
+    }
+    arr(p.events).forEach((e) => {
+      const a = idx(e.at);
+      if (a == null) return;
+      tl += `<div class="rm-ev" style="left:${pos(a)}%;top:132px"><span class="bx">${esc(e.label).replace(" ", "<br>")}</span>${e.detail ? `<div class="dt">${esc(e.detail)}</div>` : ""}</div>`;
+    });
+
+    let blocks = "";
+    const H = subs.length * ROW - GAP;
+    arr(p.blocks).forEach((b) => {
+      const s = segs[+b.seg], s2 = segs[b.segTo != null ? +b.segTo : +b.seg] || s;
+      if (!s) return;
+      const a = idx(s.from), z = idx(s2.to);
+      if (a == null || z == null) return;
+      const left = pos(a) + 0.35, w = pos(z + 1) - pos(a) - 0.7;
+      const lv = LV[b.level] ? b.level : "a";
+      let top, h;
+      if (b.subject === "*" || !b.subject) { top = 0; h = H; }
+      else { const r = subs.indexOf(b.subject); if (r < 0) return; top = r * ROW; h = ROW - GAP; }
+      blocks += `<div class="rm-b lv-${lv}" style="left:${left}%;width:${w}%;top:${top}px;height:${h}px" title="${esc(b.subject === "*" ? "전 과목" : b.subject)}">${esc(b.text)}</div>`;
+    });
+    const subLab = subs.map((s) => `<span style="height:${ROW}px">${esc(s)}</span>`).join("");
+    const tags = arr(p.tags).map((t) => `<div><span class="tag">${esc(t.tag)}</span>${esc(t.text)}</div>`).join("");
+    const legend = Object.entries(LV).map(([k, v]) => `<span><i class="lv-${k}"></i>${v}</span>`).join("");
+
+    return `<div class="rm"><div class="rm-in">
+      ${p.note ? `<div class="rm-note">${esc(p.note)}</div>` : ""}
+      <div class="rm-head"><div class="rm-name">${esc(name)}${age ? `(${esc(age)})` : ""}</div><div class="rm-tags">${tags}</div></div>
+      <div class="rm-body">
+        <div class="rm-tl">${tl}</div>
+        <div class="rm-lab"><span>신앙/선교</span></div><div class="rm-txt">${esc(p.faith || "-")}</div>
+        <div class="rm-lab"><span>생활</span></div><div class="rm-txt">${esc(p.life || "-")}</div>
+        <div class="rm-lab"><span>학습</span></div><div></div>
+        <div class="rm-sub">${subLab}</div><div class="rm-grid" style="height:${H}px">${blocks}</div>
+      </div>
+      <div class="rm-legend">${legend}${c ? `<span><i style="background:var(--red)"></i>현재 시기</span>` : ""}</div>
+    </div></div>
+    <p class="rm-hint noprint">화면이 좁으면 로드맵을 옆으로 밀어서 보세요.</p>`;
+  }
+
+  function planTable(p) {
+    const segs = arr(p.segments), subs = arr(p.subjects).length ? arr(p.subjects) : ["국어", "수학", "영어", "과학", "사회"];
+    const inSeg = (b, i) => { const a = +b.seg, z = b.segTo != null ? +b.segTo : a; return i >= a && i <= z; };
+    const bl = arr(p.blocks).map((b) => ({ ...b, has: (i) => inSeg(b, i) }));
+    const head = `<tr><th>과목</th>${segs.map((s, i) => `<th>${"①②③④⑤⑥⑦⑧⑨⑩"[i] || i + 1} ${esc(s.label)}</th>`).join("")}</tr>`;
+    const body = subs.map((sub, r) => {
+      let tds = "";
+      segs.forEach((s, i) => {
+        const star = bl.find((b) => b.has(i) && (b.subject === "*" || !b.subject));
+        if (star) { if (r === 0) tds += `<td rowspan="${subs.length}" style="background:#e5f5ef;color:var(--teal);font-weight:700;white-space:normal">${esc(star.text)}</td>`; return; }
+        const b = bl.find((x) => x.has(i) && x.subject === sub);
+        tds += b ? `<td class="${b.level === "gap" ? "gap" : ""}">${esc(b.text)}</td>` : `<td>-</td>`;
+      });
+      return `<tr><th>${esc(sub)}</th>${tds}</tr>`;
+    }).join("");
+    return `<div class="tw"><table><thead>${head}</thead><tbody>${body}</tbody></table></div>`;
+  }
+
+  function table(t) {
+    const hl = arr(t.hl).map(Number);
+    const cols = arr(t.columns);
+    return `<h3>${esc(t.title)}</h3><div class="tw"><table><thead><tr>${cols.map((c) => `<th>${esc(c)}</th>`).join("")}</tr></thead><tbody>${arr(t.rows).map((row, i) => `<tr class="${hl.includes(i) ? "hl" : ""}">${arr(row).map((c, j) => (j === 0 ? `<th>${esc(c)}</th>` : `<td>${esc(c)}</td>`)).join("")}</tr>`).join("")}</tbody></table></div>${t.note ? `<p class="tnote">${esc(t.note)}</p>` : ""}`;
+  }
+
+  function render(el, d, opts = {}) {
+    const r = d.report || {};
+    const name = r.name || d.name || "";
+    const age = r.age || d.age || "";
+    const sec = (t, body, extra = "") => (body ? `<section class="sec"><h2>${esc(t)}${extra}</h2>${body}</section>` : "");
+    const li = (a) => `<ul>${arr(a).map((x) => `<li>${esc(x)}</li>`).join("")}</ul>`;
+    const ap = r.aptitude;
+    let h = `<div class="hero"><div><p class="k">학생 진로·학습 종합 자료</p><h1>${esc(name)} ${age ? `(${esc(age)})` : ""}</h1>${r.headline ? `<p class="hl">${esc(r.headline)}</p>` : ""}</div><div class="meta">입소 ${esc(r.entered || d.entered || "-")}<br>작성일 ${esc(fmtDate(d.analyzed_at))}</div></div>`;
+    if (arr(r.tracks).length) h += `<div class="grid2">${arr(r.tracks).map((t) => `<div class="tr"><span class="tag">${esc(t.tag)}</span><b>${esc(t.title)}</b><small>${esc(t.sub)}</small></div>`).join("")}</div>`;
+    if (ap && (ap.interest || ap.ability || ap.summary)) {
+      h += sec("진로 적성", `${ap.summary ? `<p>${esc(ap.summary)}</p>` : ""}<div class="grid2">
+        <div class="box"><div class="lb">진로흥미</div>${esc(ap.interest || "-")}</div>
+        <div class="box"><div class="lb">진로적성</div>${esc(ap.ability || "-")}</div>
+        <div class="box"><div class="lb">진로가치관</div>${esc(ap.values || "-")}</div>
+        <div class="box"><div class="lb">관심 직업</div><div class="chips">${arr(ap.jobs).filter(Boolean).map((j) => `<span>${esc(j)}</span>`).join("") || "-"}</div></div></div>`);
+    }
+    if (r.faith || r.life) h += sec("신앙/선교 · 생활", `<div class="grid2"><div class="box"><div class="lb">신앙/선교</div>${esc(r.faith || "-")}</div><div class="box"><div class="lb">생활</div>${esc(r.life || "-")}</div></div>`);
+    if (arr(r.strengths).length || arr(r.needs).length) h += sec("현재 학습 상태 요약", `<div class="grid2"><div class="box"><div class="lb">강점</div>${li(r.strengths)}</div><div class="box red"><div class="lb">보완 필요</div>${li(r.needs)}</div></div>`);
+    if (arr(r.analysis).length) h += sec("분석", `<ul class="ana">${arr(r.analysis).map((a) => `<li><b>${esc(a.head)}</b> ${esc(a.body)}</li>`).join("")}</ul>`);
+    arr(r.plans).forEach((p, i) => {
+      h += sec(p.title || `진학 계획 ${i + 1}`, `${p.desc ? `<p>${esc(p.desc)}</p>` : ""}${roadmap({ ...p, faith: p.faith ?? r.faith, life: p.life ?? r.life }, name, age)}<h3>과목별 학습 로드맵</h3>${planTable(p)}`);
+    });
+    if (arr(r.tables).length) h += sec("학습 기록", arr(r.tables).map(table).join(""));
+    const tr = r.trend;
+    if (tr && arr(tr.labels).length && arr(tr.series).length) {
+      h += sec(tr.title || "성적 추이", `<div class="fig" data-trend="1"><svg></svg></div><div class="legend">${arr(tr.series).map((s, i) => `<span><i style="background:${COLORS[i % COLORS.length]}"></i>${esc(s.name)}</span>`).join("")}</div>`);
+    }
+    if (arr(r.actions).length) h += sec("보완 실행 계획", `<div class="acts">${arr(r.actions).map((a) => `<div class="act"><div class="w">${esc(a.when)}</div><b>${esc(a.title)}</b>${li(a.items)}</div>`).join("")}</div>`);
+    if (opts.internal && arr(r.checks).length) h += sec("확인이 필요한 부분", `<ol class="checks">${arr(r.checks).map((c) => `<li><b>${esc(c.title)}</b>: ${esc(c.body)}</li>`).join("")}</ol>`, `<span class="int">선생님만 보임</span>`);
+    h += `<p class="foot">리뉴젠 아카데미 · 입력 자료를 바탕으로 AI가 정리하고 담임이 확인한 자료입니다.</p>`;
+    el.innerHTML = `<div class="rp">${h}</div>`;
+    if (tr) drawTrend(el.querySelector("[data-trend]"), tr);
+  }
+
+  let ro = null;
+  function drawTrend(fig, tr) {
+    if (!fig) return;
+    const svg = fig.querySelector("svg");
+    const labels = arr(tr.labels), series = arr(tr.series);
+    const draw = () => {
+      const W = fig.clientWidth, H = fig.clientHeight;
+      if (!W) return;
+      const L = 40, R = 16, T = 24, B = 34, n = labels.length, P = 24;
+      const x = (i) => L + P + (n === 1 ? (W - L - R - 2 * P) / 2 : (i * (W - L - R - 2 * P)) / (n - 1));
+      const y = (v) => T + (1 - v / 100) * (H - T - B);
+      const narrow = W < 520;
+      let s = "";
+      [0, 25, 50, 75, 100].forEach((v) => { s += `<line x1="${L}" x2="${W - R}" y1="${y(v)}" y2="${y(v)}" stroke="#e3eae8"/><text x="${L - 8}" y="${y(v) + 4}" text-anchor="end" font-size="12" fill="#7a8987">${v}</text>`; });
+      labels.forEach((l, i) => { s += `<text x="${x(i)}" y="${H - 10}" text-anchor="middle" font-size="13" fill="#3b4846">${esc(l)}</text>`; });
+      series.forEach((se, k) => {
+        const c = COLORS[k % COLORS.length];
+        const v = arr(se.values).map((a) => (a == null || a === "" || isNaN(+a) ? null : +a));
+        let d = "", pen = false;
+        v.forEach((a, i) => { if (a == null) { pen = false; return; } d += `${pen ? "L" : "M"}${x(i)},${y(a)}`; pen = true; });
+        s += `<path d="${d}" fill="none" stroke="${c}" stroke-width="3" stroke-linejoin="round"/>`;
+        v.forEach((a, i) => { if (a == null) return; s += `<circle cx="${x(i)}" cy="${y(a)}" r="5" fill="#fff" stroke="${c}" stroke-width="2.5"/>${narrow ? "" : `<text x="${x(i)}" y="${y(a) - 10}" text-anchor="middle" font-size="12" font-weight="700" fill="${c}">${esc(a)}</text>`}`; });
+      });
+      svg.setAttribute("viewBox", `0 0 ${W} ${H}`);
+      svg.innerHTML = s;
+    };
+    if (ro) ro.disconnect();
+    ro = new ResizeObserver(draw);
+    ro.observe(fig);
+    draw();
+  }
+
+  function toText(d) {
+    const r = d.report || {};
+    const out = [`[${r.name || d.name} 학생 진로·학습 종합 자료]`, r.headline || ""];
+    if (arr(r.strengths).length) out.push("", "■ 강점", ...arr(r.strengths).map((x) => "- " + x));
+    if (arr(r.needs).length) out.push("", "■ 보완 필요", ...arr(r.needs).map((x) => "- " + x));
+    if (arr(r.analysis).length) out.push("", "■ 분석", ...arr(r.analysis).map((a) => `- ${a.head} ${a.body}`));
+    arr(r.plans).forEach((p) => out.push("", "■ " + (p.title || "진학 계획"), p.desc || "", ...arr(p.events).map((e) => `- ${e.at} ${e.label}${e.detail ? " (" + e.detail + ")" : ""}`)));
+    if (arr(r.actions).length) out.push("", "■ 보완 실행 계획", ...arr(r.actions).map((a) => `- [${a.when}] ${a.title}: ${arr(a.items).join(" / ")}`));
+    return out.join("\n").trim();
+  }
+
+  window.SR = { render, toText, esc, fmtDate };
+})();

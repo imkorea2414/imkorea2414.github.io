@@ -1,0 +1,38 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>학생 진로·학습 자료 | 리뉴젠 아카데미</title>
+<meta name="robots" content="noindex">
+<meta name="referrer" content="no-referrer">
+<link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/pretendard@1.3.9/dist/web/static/pretendard.min.css">
+<link rel="stylesheet" href="css/app.css">
+<link rel="stylesheet" href="css/report.css">
+</head>
+<body>
+<header class="top"><b>리뉴젠 아카데미</b><small>학생 진로·학습 자료</small><span class="sp"></span><button id="pr" class="noprint" hidden>인쇄·PDF 저장</button></header>
+<main class="main"><div class="wrap" id="rp"><p class="note">자료를 불러오는 중…</p></div></main>
+<script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.49.4/dist/umd/supabase.min.js"></script>
+<script src="config.js"></script>
+<script src="js/report.js"></script>
+<script>
+{
+  const el = document.getElementById("rp");
+  const t = new URLSearchParams(location.search).get("t");
+  const fail = (m) => { el.innerHTML = `<div class="panel"><h1 style="margin:0 0 8px;font-size:24px">자료를 열 수 없습니다</h1><p>${m}</p></div>`; };
+  if (!t) fail("링크가 올바르지 않습니다. 선생님께 받은 링크를 다시 확인해 주세요.");
+  else {
+    const sb = supabase.createClient(window.SR_CONFIG.url, window.SR_CONFIG.key, { auth: { persistSession: false } });
+    sb.rpc("sr_get_shared", { p_token: t }).then(({ data, error }) => {
+      if (error) return fail("잠시 후 다시 열어 주세요.");
+      if (!data || !data.report) return fail("공유가 꺼졌거나 링크가 바뀌었습니다. 선생님께 새 링크를 요청해 주세요.");
+      document.title = `${data.name} 진로·학습 자료 | 리뉴젠 아카데미`;
+      window.SR.render(el, data, { internal: false });
+      const b = document.getElementById("pr"); b.hidden = false; b.onclick = () => window.print();
+    });
+  }
+}
+</script>
+</body>
+</html>
