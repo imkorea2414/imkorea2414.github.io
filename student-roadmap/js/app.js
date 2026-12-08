@@ -9,8 +9,8 @@
     ["career", "진로 적성", "흥미(예: R 현실형·C 관습형), 적성, 가치관, 관심 직업", 3],
     ["faith", "신앙/선교", "예: 아침예배 및 평일·주일예배, 트리플스쿨 독서", 2],
     ["life", "생활", "예: 시간바인더 관리, 공간 관리, 패밀리 리더 훈련", 2],
-    ["records", "성적·학습 기록", "검정고시, 학력평가(모의고사), 월말평가 점수를 날짜와 함께 붙여 넣으세요.\n예) 2026.04 검정고시: 국84 수100 영100 사76 과100 도92 한64\n예) 월말평가 고A 수학: 5월 21, 6월 56, 7월 53, 9월 48, 10월 47.75, 11월 17", 8],
-    ["plan", "현재 학습 계획", "시기별 수강 과목, 다음 검정고시 응시 과목 등. 진학 계획 슬라이드를 첨부해도 됩니다.", 4],
+    ["records", "기타 기록·메모", "위 표에 넣기 어려운 기록 (상담 내용, 특이사항 등)", 3],
+    ["plan", "현재 학습 계획", "시기별 수강 과목, 다음 검정고시 응시 과목 등 (그림 로드맵은 '로드맵 만들기'에서)", 4],
     ["memo", "담임 메모·요청 사항", "예: 수학 보완 계획을 자세히, 학부모 상담용으로 쉽게", 2],
   ];
   const today = () => { const d = new Date(); return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, "0")}-${String(d.getDate()).padStart(2, "0")}`; };
@@ -136,8 +136,12 @@
   }
 
   // ── 입력 폼 ──
+  const fieldHTML = ([k, l, ph, rows]) => `<label class="f" for="${k}">${l}</label><textarea class="i" id="${k}" rows="${rows}" placeholder="${esc(ph)}">${esc(((S.cur && S.cur.input) || {})[k] || "")}</textarea>`;
   function formView(msg = "", ok = "") {
     const c = S.cur, inp = (c && c.input) || {};
+    const base = window.SRS.blank();
+    const got = inp.scores || window.SRS.fromReport(c && c.report) || {};
+    S.sc = { ...base, ...JSON.parse(JSON.stringify(got)) };
     document.getElementById("main").innerHTML = `<form class="panel" id="f">
       <h1 style="margin:0;font-size:26px">${c ? esc(c.name) + " 자료 수정" : "새 학생"}</h1>
       ${msg ? `<div class="msg err">${esc(msg)}</div>` : ""}${ok ? `<div class="msg">${esc(ok)}</div>` : ""}
@@ -145,9 +149,12 @@
       <div class="grid3"><div><label class="f" for="name">이름</label><input class="i" id="name" required value="${esc(c ? c.name : "")}"></div>
       <div><label class="f" for="age">나이</label><input class="i" id="age" type="number" min="5" max="40" value="${esc(c ? c.age ?? "" : "")}"></div>
       <div><label class="f" for="entered">입소 시기</label><input class="i" id="entered" placeholder="2026년 2월" value="${esc(c ? c.entered ?? "" : "")}"></div></div>
-      ${FIELDS.map(([k, l, ph, rows]) => `<label class="f" for="${k}">${l}</label><textarea class="i" id="${k}" rows="${rows}" placeholder="${esc(ph)}">${esc(inp[k] || "")}</textarea>`).join("")}
+      ${FIELDS.slice(0, 4).map(fieldHTML).join("")}
+      <h2 class="fh">성적 기록</h2><div id="scbox"></div>
+      ${FIELDS.slice(4).map(fieldHTML).join("")}
       <div class="bar" style="margin-top:20px"><button class="btn pri" id="sv" type="submit">저장</button>${c ? `<button class="btn" type="button" id="rmb">${c.report && c.report.plans && c.report.plans.length ? "로드맵 편집" : "로드맵 만들기"}</button>` : ""}${c && c.report ? `<button class="btn" type="button" id="cx">리포트로 돌아가기</button>` : ""}</div>
 </form>`;
+    window.SRS.bind(document.getElementById("scbox"), S.sc);
     document.getElementById("f").onsubmit = (e) => { e.preventDefault(); save(); };
     const cx = document.getElementById("cx"); if (cx) cx.onclick = reportView;
     const rmb = document.getElementById("rmb"); if (rmb) rmb.onclick = roadmapView;
@@ -168,6 +175,13 @@
     if (S.busy) return;
     const row = readForm();
     if (!row.name) return alertBox("이름을 적어 주세요.");
+    row.input.scores = window.SRS.clean(S.sc || {});
+    const had = S.cur && S.cur.report;
+    if (window.SRS.hasData(row.input.scores) || (had && had.tables)) {
+      const base = had || { name: row.name, age: row.age, entered: row.entered, faith: row.input.faith, life: row.input.life };
+      row.report = window.SRS.mergeIntoReport(base, row.input.scores);
+      if (!S.cur || !S.cur.analyzed_at) row.analyzed_at = new Date().toISOString();
+    }
     const q = S.cur ? sb.from("sr_students").update(row).eq("id", S.cur.id) : sb.from("sr_students").insert(row);
     const { data, error } = await q.select().single();
     if (error) return alertBox("저장하지 못했습니다: " + error.message);
