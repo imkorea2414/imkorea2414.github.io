@@ -102,6 +102,7 @@
     const d = document.getElementById("pend");
     if (d) { d.hidden = !count; d.textContent = `승인 대기 ${count || 0}`; }
   }
+  const OWNER = (m) => (m.email || "").toLowerCase() === "yhkun77@gmail.com";
   async function membersView(note = "", err = false) {
     S.cur = null; history.replaceState(null, "", location.pathname); renderList();
     const main = document.getElementById("main");
@@ -117,14 +118,15 @@
       <div class="bar"><input class="i sm" id="applink" readonly value="${esc(location.href.split("#")[0].split("?")[0])}" style="flex:1 1 260px"><button class="btn" id="cpl">앱 주소 복사</button></div>
       ${note ? `<div class="msg ${err ? "err" : ""}">${esc(note)}</div>` : ""}
       ${pend ? `<div class="msg"><b>승인 대기 ${pend}명</b>이 있습니다.</div>` : ""}
-      ${rows.length ? `<div class="tw" style="margin-top:12px"><table><thead><tr><th>이름</th><th>이메일</th><th>상태</th><th>가입일</th><th>관리</th></tr></thead><tbody>${rows.map((m) => `<tr class="${m.status === "pending" ? "hl" : ""}"><th>${esc(m.name || "-")}${m.is_admin ? ` <span class="dot ok">관리자</span>` : ""}</th><td>${esc(m.email || "")}</td><td>${st[m.status]}</td><td>${esc(fmtDate(m.requested_at))}</td><td><div class="bar" style="justify-content:center;flex-wrap:nowrap">${
+      ${rows.length ? `<div class="tw" style="margin-top:12px"><table><thead><tr><th>이름</th><th>이메일</th><th>상태</th><th>가입일</th><th>관리</th></tr></thead><tbody>${rows.map((m) => `<tr class="${m.status === "pending" ? "hl" : ""}"><th>${esc(m.name || "-")}${m.is_admin ? ` <span class="dot ok">${OWNER(m) ? "기본 관리자" : "관리자"}</span>` : ""}</th><td>${esc(m.email || "")}</td><td>${st[m.status]}</td><td>${esc(fmtDate(m.requested_at))}</td><td><div class="bar" style="justify-content:center;flex-wrap:nowrap">${
         m.status !== "approved" ? `<button class="btn pri sm" data-a="ok" data-u="${esc(m.user_id)}">승인</button>` : ""}${
         m.status === "pending" ? `<button class="btn sm" data-a="no" data-u="${esc(m.user_id)}">거절</button>` : ""}${
-        m.status === "approved" ? `<button class="btn sm" data-a="${m.is_admin ? "unadm" : "adm"}" data-u="${esc(m.user_id)}">${m.is_admin ? "관리자 해제" : "관리자로 지정"}</button><button class="btn warn sm" data-a="no" data-u="${esc(m.user_id)}">사용 중지</button>` : ""}</div></td></tr>`).join("")}</tbody></table></div>`
+        OWNER(m) ? `<span class="note">변경 불가</span>` : m.status === "approved" ? `<button class="btn sm" data-a="${m.is_admin ? "unadm" : "adm"}" data-u="${esc(m.user_id)}">${m.is_admin ? "관리자 해제" : "관리자로 지정"}</button><button class="btn warn sm" data-a="no" data-u="${esc(m.user_id)}">사용 중지</button>` : ""}</div></td></tr>`).join("")}</tbody></table></div>`
       : `<p class="msg">아직 가입한 사람이 없습니다.</p>`}</div>`;
     document.getElementById("cpl").onclick = async () => { try { await navigator.clipboard.writeText(document.getElementById("applink").value); membersView("앱 주소를 복사했습니다. 선생님께 보내 주세요."); } catch { document.getElementById("applink").select(); } };
     main.querySelectorAll("button[data-a]").forEach((b) => (b.onclick = async () => {
       const a = b.dataset.a, u = b.dataset.u;
+      if (rows.some((m) => m.user_id === u && OWNER(m))) return membersView("기본 관리자 계정은 바꿀 수 없습니다.", true);
       if (u === me && (a === "no" || a === "unadm")) return membersView("본인 계정은 중지하거나 관리자 해제할 수 없습니다.", true);
       const patch = a === "ok" ? { status: "approved" } : a === "no" ? { status: "rejected", is_admin: false } : { is_admin: a === "adm" };
       const { error: x } = await sb.from("sr_members").update({ ...patch, decided_at: new Date().toISOString(), decided_by: me }).eq("user_id", u);
