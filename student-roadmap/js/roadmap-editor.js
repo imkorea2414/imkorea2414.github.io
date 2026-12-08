@@ -2,7 +2,7 @@
 // window.SRE.open({ el, sb, student, onDone(msg), onCancel })
 (function () {
   const { esc } = window.SR;
-  const LEVELS = [["a", "고A"], ["b", "고B 이상"], ["base", "기초·고졸"], ["focus", "검정고시 집중"], ["gap", "계획 없음"]];
+  const LEVELS = [["a", "고A"], ["b", "고B 이상"], ["ma", "중A"], ["mb", "중B"], ["base", "기초 과정"], ["focus", "검정고시 집중"], ["gap", "계획 없음"]];
   const DEF_SUBJ = ["국어", "수학", "영어", "과학", "사회"];
   const arr = (v) => (Array.isArray(v) ? v : []);
   const pad = (n) => String(n).padStart(2, "0");
@@ -34,13 +34,21 @@
     const start = o.entry, end = `${+o.entry.slice(0, 4) + o.years - 1}-12`;
     const segs = [];
     for (let c = start; c <= end && segs.length < 40;) { let e = partEnd(c, PRESETS[o.preset].parts); if (e > end) e = end; segs.push({ label: "", from: c, to: e }); c = ymAdd(e, 1); }
+    // 입소 달이 짧게 잘리면(1달) 다음 구간과 합친다 (예: 3월 입소 → 3-8월)
+    const span = (g) => (+g.to.slice(0, 4) * 12 + mOf(g.to)) - (+g.from.slice(0, 4) * 12 + mOf(g.from)) + 1;
+    if (segs.length > 1 && span(segs[0]) < 2) { segs[1].from = segs[0].from; segs.shift(); }
     if (segs.length) segs[0].label = `${mOf(start)}월 입소`;
     const events = [];
     const sy = +start.slice(0, 4), ey = +end.slice(0, 4);
     for (let y = sy; y <= ey; y++) {
+      const inR = (m) => `${y}-${m}` >= start && `${y}-${m}` <= end;
+      if (o.gedm) {
+        if (inR("04")) events.push({ at: `${y}-04`, label: "4월 중졸 검정고시", detail: "" });
+        if (inR("08")) events.push({ at: `${y}-08`, label: "8월 중졸 검정고시", detail: "" });
+      }
       if (o.ged) {
-        if (`${y}-04` >= start && `${y}-04` <= end) events.push({ at: `${y}-04`, label: "4월 고졸 검정고시", detail: "" });
-        if (`${y}-08` >= start && `${y}-08` <= end) events.push({ at: `${y}-08`, label: "8월 고졸검정고시", detail: "" });
+        if (inR("04")) events.push({ at: `${y}-04`, label: "4월 고졸 검정고시", detail: "" });
+        if (inR("08")) events.push({ at: `${y}-08`, label: "8월 고졸 검정고시", detail: "" });
       }
       if (o.csat && `${y}-11` >= start && `${y}-11` <= end) events.push({ at: `${y}-11`, label: `${y + 1}학년도 수능`, detail: "" });
     }
@@ -189,7 +197,7 @@
               <div><label class="f">입소 때 나이</label><input class="i sm" id="q_age" type="number" min="5" max="40" value="${esc(ep.ageStart ?? "")}"></div>
               <div><label class="f">나누는 방식</label><select class="i sm" id="q_p">${Object.entries(PRESETS).map(([k, v]) => `<option value="${k}">${v.name}</option>`).join("")}</select></div>
             </div>
-            <div class="bar" style="margin-top:10px"><label class="ck"><input type="checkbox" id="q_ged" checked> 4월·8월 고졸 검정고시 표시</label><label class="ck"><input type="checkbox" id="q_csat"> 11월 수능 표시</label><span style="flex:1"></span><button type="button" class="btn pri sm" data-act="quick">이대로 만들기</button></div>
+            <div class="bar" style="margin-top:10px"><label class="ck"><input type="checkbox" id="q_gedm"> 4월·8월 중졸 검정고시 표시</label><label class="ck"><input type="checkbox" id="q_ged" checked> 4월·8월 고졸 검정고시 표시</label><label class="ck"><input type="checkbox" id="q_csat"> 11월 수능 표시</label><span style="flex:1"></span><button type="button" class="btn pri sm" data-act="quick">이대로 만들기</button></div>
           </fieldset>
           <fieldset><legend>기본</legend>
             <label class="f">계획 이름</label>${input("title", ep.title)}
@@ -218,7 +226,7 @@
           </fieldset>
           <fieldset><legend>시험·이정표 <small>검은 박스 + 빨간 응시 과목</small></legend>
             ${ep.events.map((e, i) => `<div class="row3"><select class="i sm" data-p="events.${i}.at">${monthOpts(e.at)}</select>${input(`events.${i}.label`, e.label, 'placeholder="4월 고졸 검정고시"')}${input(`events.${i}.detail`, e.detail, 'placeholder="응시 과목"')}${x("delev", i)}</div>`).join("")}
-            <div class="bar"><button type="button" class="btn sm" data-act="addev" data-k="ged4">+ 4월 검정고시</button><button type="button" class="btn sm" data-act="addev" data-k="ged8">+ 8월 검정고시</button><button type="button" class="btn sm" data-act="addev" data-k="csat">+ 수능</button><button type="button" class="btn sm" data-act="addev" data-k="">+ 직접 입력</button></div>
+            <div class="bar"><button type="button" class="btn sm" data-act="addev" data-k="mged4">+ 4월 중졸</button><button type="button" class="btn sm" data-act="addev" data-k="mged8">+ 8월 중졸</button><button type="button" class="btn sm" data-act="addev" data-k="ged4">+ 4월 고졸</button><button type="button" class="btn sm" data-act="addev" data-k="ged8">+ 8월 고졸</button><button type="button" class="btn sm" data-act="addev" data-k="csat">+ 수능</button><button type="button" class="btn sm" data-act="addev" data-k="">+ 직접 입력</button></div>
           </fieldset>
           <fieldset class="wide"><legend>과목별 학습 <small>칸마다 수업을 쓰고 색을 고르세요. “앞 칸과 이어서”를 체크하면 긴 막대 하나로 그려집니다</small></legend>
             <label class="f">과목 <small>쉼표로 구분</small></label><input class="i sm" id="subj" value="${esc(ep.subjects.join(", "))}">
@@ -307,7 +315,9 @@
       else if (a === "addev") reshape((ep) => {
         const k = b.dataset.k, y = (() => { const now = new Date().getFullYear(); return now >= +ep.startYear && now <= +ep.endYear ? now : +ep.startYear; })();
         if (k === "ged4") ep.events.push({ at: `${y}-04`, label: "4월 고졸 검정고시", detail: "" });
-        else if (k === "ged8") ep.events.push({ at: `${y}-08`, label: "8월 고졸검정고시", detail: "" });
+        else if (k === "ged8") ep.events.push({ at: `${y}-08`, label: "8월 고졸 검정고시", detail: "" });
+        else if (k === "mged4") ep.events.push({ at: `${y}-04`, label: "4월 중졸 검정고시", detail: "" });
+        else if (k === "mged8") ep.events.push({ at: `${y}-08`, label: "8월 중졸 검정고시", detail: "" });
         else if (k === "csat") ep.events.push({ at: `${y}-11`, label: `${y + 1}학년도 수능`, detail: "" });
         else ep.events.push({ at: "", label: "", detail: "" });
         ep.events.sort((p1, p2) => (p1.at || "9999").localeCompare(p2.at || "9999"));
@@ -326,7 +336,7 @@
         const has = ep.subjects.some((sub) => ep.cells[sub].some((c) => c.text.trim())) || ep.stars.some((x) => x.on);
         if (has && !b.dataset.sure) { b.dataset.sure = "1"; b.textContent = "과목 칸이 비워집니다. 한 번 더 누르면 적용"; return; }
         const v = (id) => el.querySelector("#" + id);
-        const per = buildPeriod({ entry: `${v("q_y").value}-${pad(v("q_m").value)}`, years: +v("q_n").value, preset: v("q_p").value, ged: v("q_ged").checked, csat: v("q_csat").checked });
+        const per = buildPeriod({ entry: `${v("q_y").value}-${pad(v("q_m").value)}`, years: +v("q_n").value, preset: v("q_p").value, ged: v("q_ged").checked, gedm: v("q_gedm").checked, csat: v("q_csat").checked });
         reshape((ep2) => {
           Object.assign(ep2, per);
           ep2.ageStart = v("q_age").value === "" ? "" : +v("q_age").value;

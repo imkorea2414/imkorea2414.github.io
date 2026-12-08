@@ -3,7 +3,7 @@
   const esc = (v) => String(v ?? "").replace(/[&<>"']/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[c]));
   const arr = (v) => (Array.isArray(v) ? v : []);
   const COLORS = ["#2f6fbf", "#d0483f", "#0b6e69", "#8a5cc7", "#e0a030", "#3a9a5b", "#c2549b"];
-  const LV = { focus: "검정고시 집중", base: "기초·고졸 과정", a: "고A", b: "고B 이상", gap: "계획 없음" };
+  const LV = { focus: "검정고시 집중", base: "기초 과정", ma: "중A", mb: "중B", a: "고A", b: "고B 이상", gap: "계획 없음" };
 
   function fmtDate(d) {
     if (!d) return "-";
@@ -57,7 +57,7 @@
     let maxRow = 0;
     evs.forEach((it) => {
       let r = 0;
-      while ((rows[r] || []).some((x) => Math.abs(x - it.x) < 12.5) || (r === 0 && yearX.some((y) => Math.abs(y - it.x) < 7))) r++;
+      while ((rows[r] || []).some((x) => Math.abs(x - it.x) < 12.5) || (r === 0 && yearX.some((y) => Math.abs(y - it.x) < 10.5))) r++;
       (rows[r] = rows[r] || []).push(it.x);
       maxRow = Math.max(maxRow, r);
       const e = it.e;

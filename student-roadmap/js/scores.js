@@ -5,7 +5,8 @@
   const clone = (o) => JSON.parse(JSON.stringify(o));
   // key, 제목, 리포트 표 제목, 앞쪽 정보 칸 수(구분·일자 등), 기본 열, 예시(placeholder), 평균 계산 여부
   const DEFS = [
-    { key: "ged", title: "고졸 검정고시", rtitle: "검정고시 점수표", info: 2, cols: ["구분", "일자", "국어", "수학", "영어", "사회", "과학", "도덕", "한국사"], ph: ["4월 실전 (고졸)", "26.04.04", "84"], avg: true, best: true },
+    { key: "gedm", title: "중졸 검정고시", rtitle: "중졸 검정고시 점수표", info: 2, cols: ["구분", "일자", "국어", "수학", "영어", "사회", "과학", "선택"], ph: ["4월 실전 (중졸)", "26.04.04", "80"], avg: true, best: true, optional: true },
+    { key: "ged", title: "고졸 검정고시", rtitle: "고졸 검정고시 점수표", info: 2, cols: ["구분", "일자", "국어", "수학", "영어", "사회", "과학", "도덕", "한국사"], ph: ["4월 실전 (고졸)", "26.04.04", "84"], avg: true, best: true },
     { key: "mock", title: "모의고사 (전국연합 학력평가)", rtitle: "전국연합 학력평가", info: 2, cols: ["구분", "일자", "국어", "수학", "영어", "사회", "과학", "한국사"], ph: ["9월 모의고사 (고2)", "2026.09", "26 (7등급)"], avg: false },
     { key: "monthly", title: "월말평가", rtitle: "월말평가", info: 1, cols: ["회차", "국어", "수학", "영어", "사회", "과학", "도덕"], ph: ["5월", "고A 49.5"], avg: true, trend: true },
   ];
@@ -21,7 +22,7 @@
     let found = false;
     arr(report && report.tables).forEach((t) => {
       const ti = t.title || "";
-      const def = /검정/.test(ti) ? DEFS[0] : /학력평가|모의/.test(ti) ? DEFS[1] : /월말/.test(ti) ? DEFS[2] : null;
+      const def = /중졸/.test(ti) ? DEFS.find((x) => x.key === "gedm") : /검정/.test(ti) ? DEFS.find((x) => x.key === "ged") : /학력평가|모의/.test(ti) ? DEFS.find((x) => x.key === "mock") : /월말/.test(ti) ? DEFS.find((x) => x.key === "monthly") : null;
       if (!def) return;
       const cols = arr(t.columns).slice();
       const ai = cols.findIndex((c) => /평균/.test(c));
@@ -38,6 +39,7 @@
 
   function clean(sc) {
     const o = clone(sc);
+    Object.keys(o).forEach((k) => { if (k.startsWith("_show_")) delete o[k]; });
     DEFS.forEach((d) => { if (o[d.key]) o[d.key].rows = arr(o[d.key].rows).filter((r) => r.some((v) => String(v).trim())); });
     return o;
   }
@@ -92,9 +94,11 @@
   }
 
   // ── 편집 UI ──
+  const rowsHave = (t) => !!t && arr(t.rows).some((r) => r.some((v) => String(v).trim()));
   function html(sc) {
-    return DEFS.map((d) => {
-      const t = sc[d.key] || empty(d);
+    const add = DEFS.filter((d) => d.optional && !sc["_show_" + d.key] && !rowsHave(sc[d.key])).map((d) => `<button type="button" class="btn sm" data-sa="show" data-k="${d.key}">+ ${esc(d.title)} 칸 추가</button>`).join("");
+    return (add ? `<div class="bar">${add}</div>` : "") + DEFS.filter((d) => !d.optional || sc["_show_" + d.key] || rowsHave(sc[d.key])).map((d) => {
+      const t = sc[d.key] || (sc[d.key] = empty(d));
       const head = t.cols.map((c, i) => `<th>${i < d.info ? esc(c) : `<div class="sch"><input class="i sm" data-sch="${d.key}.${i}" value="${esc(c)}" aria-label="과목 이름"><button type="button" class="ib" data-sa="delcol" data-k="${d.key}" data-i="${i}" aria-label="과목 빼기">✕</button></div>`}</th>`).join("");
       const rows = t.rows.map((r, ri) => `<tr>${t.cols.map((_, ci) => `<td><input class="i sm" data-sc="${d.key}.${ri}.${ci}" value="${esc(r[ci] ?? "")}" placeholder="${esc(ri === 0 ? (d.ph[ci] ?? d.ph[d.ph.length - 1]) : "")}"></td>`).join("")}<td><button type="button" class="ib" data-sa="delrow" data-k="${d.key}" data-i="${ri}" aria-label="줄 빼기">✕</button></td></tr>`).join("");
       return `<fieldset class="scf"><legend>${esc(d.title)}</legend>
@@ -116,8 +120,9 @@
     box.onclick = (e) => {
       const b = e.target.closest("[data-sa]");
       if (!b) return;
-      const k = b.dataset.k, i = +b.dataset.i, t = sc[k], d = DEFS.find((x) => x.key === k);
-      if (b.dataset.sa === "addrow") t.rows.push(t.cols.map(() => ""));
+      const k = b.dataset.k, i = +b.dataset.i, d = DEFS.find((x) => x.key === k), t = sc[k] || (sc[k] = empty(d));
+      if (b.dataset.sa === "show") { sc["_show_" + k] = true; if (!sc[k]) sc[k] = empty(d); }
+      else if (b.dataset.sa === "addrow") t.rows.push(t.cols.map(() => ""));
       else if (b.dataset.sa === "delrow") { t.rows.splice(i, 1); if (!t.rows.length) t.rows.push(t.cols.map(() => "")); }
       else if (b.dataset.sa === "addcol") { t.cols.push("새 과목"); t.rows.forEach((r) => r.push("")); }
       else if (b.dataset.sa === "delcol") { if (i < d.info) return; t.cols.splice(i, 1); t.rows.forEach((r) => r.splice(i, 1)); }
