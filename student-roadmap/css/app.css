@@ -108,6 +108,26 @@ select.i.sm{padding:6px 6px}
 .sct td .i{min-width:70px}
 .sct td:first-child .i{min-width:130px}
 .sch{display:flex;gap:2px}.sch .i{min-width:60px;font-weight:600}.sch .ib{min-width:26px;min-height:30px}
-.top a#helpLink{color:#fff;text-decoration:none;background:rgba(255,255,255,.14);border:1px solid rgba(255,255,255,.3);border-radius:8px;padding:6px 12px;font-size:15px;white-space:nowrap}
+.top #helpBtn{white-space:nowrap;}
 .top b{white-space:nowrap}.top a{white-space:nowrap}
 @media (max-width:480px){.top>small:first-of-type{display:none}.top b{font-size:16px}}
+
+/* 사용 방법 (앱 안) */
+.help{max-width:820px;margin:0 auto;padding:28px max(4vw,16px) 64px}
+.help h1{font-size:28px;margin:0 0 6px}
+.help .lead{color:var(--mute);margin:0 0 28px}
+.help nav{display:flex;flex-wrap:wrap;gap:8px;margin:0 0 32px}
+.help nav a{border:1px solid var(--line);background:#fff;border-radius:999px;padding:6px 14px;color:var(--teal);text-decoration:none;font-size:14px}
+.help section{border-top:1px solid var(--line);padding:24px 0 8px}
+.help h2{font-size:21px;margin:0 0 4px;color:var(--teal)}
+.help h2 small{font-size:14px;color:var(--mute);font-weight:500;margin-left:6px}
+.help ol,.help ul{padding-left:22px;margin:10px 0}
+.help li{margin:6px 0}
+.help b.k{background:var(--tint);border:1px solid var(--line);border-radius:6px;padding:0 6px;font-weight:600;white-space:nowrap}
+.help .tip{background:var(--tint);border-left:3px solid var(--teal);padding:10px 14px;border-radius:0 8px 8px 0;margin:12px 0;font-size:15px}
+.help .warn{background:var(--redbg);border-left:3px solid var(--red);padding:10px 14px;border-radius:0 8px 8px 0;margin:12px 0;font-size:15px}
+.help table{border-collapse:collapse;width:100%;font-size:15px;margin:10px 0}
+.help th,.help td{border:1px solid var(--line);padding:6px 10px;text-align:left;vertical-align:top}
+.help th{background:var(--tint)}
+.help .hhead{display:flex;align-items:flex-start;gap:12px;justify-content:space-between}
+.help section{scroll-margin-top:12px}
