@@ -112,7 +112,7 @@
     const r = d.report || {};
     const name = r.name || d.name || "";
     const age = r.age || d.age || "";
-    const sec = (t, body, extra = "") => (body ? `<section class="sec"><h2>${esc(t)}${extra}</h2>${body}</section>` : "");
+    const sec = (t, body, extra = "", cls = "") => (body ? `<section class="sec ${cls}"><h2>${esc(t)}${extra}</h2>${body}</section>` : "");
     const li = (a) => `<ul>${arr(a).map((x) => `<li>${esc(x)}</li>`).join("")}</ul>`;
     const ap = r.aptitude;
     let h = `<div class="hero"><div><p class="k">학생 진로·학습 종합 자료</p><h1>${esc(name)} ${age ? `(${esc(age)})` : ""}</h1>${r.headline ? `<p class="hl">${esc(r.headline)}</p>` : ""}</div><div class="meta">입소 ${esc(r.entered || d.entered || "-")}<br>작성일 ${esc(fmtDate(d.analyzed_at))}</div></div>`;
@@ -128,7 +128,7 @@
     if (arr(r.strengths).length || arr(r.needs).length) h += sec("현재 학습 상태 요약", `<div class="grid2"><div class="box"><div class="lb">강점</div>${li(r.strengths)}</div><div class="box red"><div class="lb">보완 필요</div>${li(r.needs)}</div></div>`);
     if (arr(r.analysis).length) h += sec("분석", `<ul class="ana">${arr(r.analysis).map((a) => `<li><b>${esc(a.head)}</b> ${esc(a.body)}</li>`).join("")}</ul>`);
     arr(r.plans).forEach((p, i) => {
-      h += sec(p.title || `진학 계획 ${i + 1}`, `${p.desc ? `<p>${esc(p.desc)}</p>` : ""}${roadmap({ ...p, faith: p.faith ?? r.faith, life: p.life ?? r.life }, name, age)}<h3>과목별 학습 로드맵</h3>${planTable(p)}`);
+      h += sec(p.title || `진학 계획 ${i + 1}`, `${p.desc ? `<p>${esc(p.desc)}</p>` : ""}${roadmap({ ...p, faith: p.faith ?? r.faith, life: p.life ?? r.life }, name, age)}<h3>과목별 학습 로드맵</h3>${planTable(p)}`, "", "sec-plan");
     });
     if (arr(r.tables).length) h += sec("학습 기록", arr(r.tables).map(table).join(""));
     const tr = r.trend;
@@ -185,5 +185,5 @@
     return out.join("\n").trim();
   }
 
-  window.SR = { render, toText, esc, fmtDate };
+  window.SR = { render, toText, esc, fmtDate, roadmap, planTable };
 })();

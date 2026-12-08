@@ -100,3 +100,15 @@
   .foot { break-before: avoid; page-break-before: avoid; margin-top: 0; }
   .sec:has(.rm) { break-before: page; page-break-before: always; }
 }
+
+/* 로드맵만 인쇄 (가로 A4, 계획마다 한 장) */
+@page rmland { size: A4 landscape; margin: 10mm; }
+@media print {
+  body.print-rm .rp > :not(.sec-plan) { display: none !important; }
+  body.print-rm .sec-plan { page: rmland; break-before: page; page-break-before: always; }
+  body.print-rm .sec-plan:first-of-type { break-before: auto; }
+  body.print-rm .sec-plan h2, body.print-rm .sec-plan > p, body.print-rm .sec-plan h3, body.print-rm .sec-plan .tw { display: none !important; }
+  body.print-rm .rm { border: 0; padding: 0; }
+  body.print-rm .rm-in { width: 1080px; min-width: 1080px; zoom: 0.92; }
+  body.print-rm .rm-legend { margin-top: 8px; }
+}

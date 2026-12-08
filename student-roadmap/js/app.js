@@ -141,15 +141,16 @@
     document.getElementById("main").innerHTML = `<form class="panel" id="f">
       <h1 style="margin:0;font-size:26px">${c ? esc(c.name) + " 자료 수정" : "새 학생"}</h1>
       ${msg ? `<div class="msg err">${esc(msg)}</div>` : ""}${ok ? `<div class="msg">${esc(ok)}</div>` : ""}
-      ${c && !c.report ? `<p class="note">아직 리포트가 없습니다. 리포트는 이 자료를 바탕으로 따로 만들어 넣습니다.</p>` : ""}
+      ${c && !c.report ? `<p class="note">아직 리포트가 없습니다. 아래 "로드맵 만들기"로 진학 로드맵부터 만들 수 있습니다.</p>` : ""}
       <div class="grid3"><div><label class="f" for="name">이름</label><input class="i" id="name" required value="${esc(c ? c.name : "")}"></div>
       <div><label class="f" for="age">나이</label><input class="i" id="age" type="number" min="5" max="40" value="${esc(c ? c.age ?? "" : "")}"></div>
       <div><label class="f" for="entered">입소 시기</label><input class="i" id="entered" placeholder="2026년 2월" value="${esc(c ? c.entered ?? "" : "")}"></div></div>
       ${FIELDS.map(([k, l, ph, rows]) => `<label class="f" for="${k}">${l}</label><textarea class="i" id="${k}" rows="${rows}" placeholder="${esc(ph)}">${esc(inp[k] || "")}</textarea>`).join("")}
-      <div class="bar" style="margin-top:20px"><button class="btn pri" id="sv" type="submit">저장</button>${c && c.report ? `<button class="btn" type="button" id="cx">리포트로 돌아가기</button>` : ""}</div>
+      <div class="bar" style="margin-top:20px"><button class="btn pri" id="sv" type="submit">저장</button>${c ? `<button class="btn" type="button" id="rmb">${c.report && c.report.plans && c.report.plans.length ? "로드맵 편집" : "로드맵 만들기"}</button>` : ""}${c && c.report ? `<button class="btn" type="button" id="cx">리포트로 돌아가기</button>` : ""}</div>
 </form>`;
     document.getElementById("f").onsubmit = (e) => { e.preventDefault(); save(); };
     const cx = document.getElementById("cx"); if (cx) cx.onclick = reportView;
+    const rmb = document.getElementById("rmb"); if (rmb) rmb.onclick = roadmapView;
   }
   function alertBox(t) {
     const f = document.getElementById("f");
@@ -178,12 +179,30 @@
 
 
   // ── 리포트 ──
+  // ── 로드맵 편집 ──
+  function roadmapView() {
+    if (!S.cur) return;
+    history.replaceState(null, "", "#s-" + S.cur.id);
+    window.SRE.open({
+      el: document.getElementById("main"), sb, student: S.cur,
+      onDone: async (row, msg) => { S.cur = row; await loadList(); reportView(msg); },
+      onCancel: () => (S.cur.report ? reportView() : formView()),
+    });
+  }
+  function printRoadmap() {
+    document.body.classList.add("print-rm");
+    const off = () => { document.body.classList.remove("print-rm"); window.removeEventListener("afterprint", off); };
+    window.addEventListener("afterprint", off);
+    window.print();
+    setTimeout(off, 1500);
+  }
+
   function reportView(note = "") {
     const c = S.cur;
     const main = document.getElementById("main");
     const link = c.share_enabled && c.share_token ? shareUrl(c.share_token) : "";
     main.innerHTML = `<div class="noprint" style="margin-bottom:18px">
-      <div class="bar"><button class="btn" id="ed">입력 자료 보기·수정</button><button class="btn" id="cp">요약 복사</button><button class="btn" id="pr">인쇄·PDF</button><span style="flex:1"></span><button class="btn warn" id="dl">삭제</button></div>
+      <div class="bar"><button class="btn pri" id="rm">로드맵 편집</button><button class="btn" id="ed">입력 자료 보기·수정</button><button class="btn" id="cp">요약 복사</button><button class="btn" id="pr">인쇄·PDF</button><button class="btn" id="prm">로드맵만 인쇄 (가로)</button><span style="flex:1"></span><button class="btn warn" id="dl">삭제</button></div>
       <div class="panel share"><b>학생·학부모 공유</b>
         ${link ? `<p class="note" style="margin:4px 0 8px">이 링크를 받은 사람은 로그인 없이 리포트를 볼 수 있습니다. '확인이 필요한 부분'은 보이지 않습니다.</p>
           <div class="bar"><input class="i" id="lk" readonly value="${esc(link)}"><button class="btn pri" id="lc">링크 복사</button><a class="btn" href="${esc(link)}" target="_blank" rel="noopener">미리보기</a></div>
@@ -193,6 +212,8 @@
     window.SR.render(document.getElementById("rp"), c, { internal: true });
     const on = (id, fn) => { const el = document.getElementById(id); if (el) el.onclick = fn; };
     on("ed", () => formView());
+    on("rm", roadmapView);
+    on("prm", () => printRoadmap());
     on("pr", () => window.print());
     on("cp", async () => { try { await navigator.clipboard.writeText(window.SR.toText(c)); reportView("요약을 복사했습니다."); } catch { reportView("복사하지 못했습니다. 브라우저 권한을 확인해 주세요."); } });
     on("lc", async () => { const lk = document.getElementById("lk"); try { await navigator.clipboard.writeText(lk.value); reportView("공유 링크를 복사했습니다."); } catch { lk.select(); } });
