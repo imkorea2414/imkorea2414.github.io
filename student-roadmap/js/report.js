@@ -137,7 +137,7 @@
     }
     if (arr(r.actions).length) h += sec("보완 실행 계획", `<div class="acts">${arr(r.actions).map((a) => `<div class="act"><div class="w">${esc(a.when)}</div><b>${esc(a.title)}</b>${li(a.items)}</div>`).join("")}</div>`);
     if (opts.internal && arr(r.checks).length) h += sec("확인이 필요한 부분", `<ol class="checks">${arr(r.checks).map((c) => `<li><b>${esc(c.title)}</b>: ${esc(c.body)}</li>`).join("")}</ol>`, `<span class="int">선생님만 보임</span>`);
-    h += `<p class="foot">리뉴젠 아카데미 · 입력 자료를 바탕으로 AI가 정리하고 담임이 확인한 자료입니다.</p>`;
+    h += `<p class="foot">리뉴젠 아카데미 · 입력 자료를 바탕으로 담임이 정리한 자료입니다.</p>`;
     el.innerHTML = `<div class="rp">${h}</div>`;
     if (tr) drawTrend(el.querySelector("[data-trend]"), tr);
   }
