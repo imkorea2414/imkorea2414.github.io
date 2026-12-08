@@ -124,6 +124,17 @@
     return `<h3>${esc(t.title)}</h3><div class="tw"><table><thead><tr>${cols.map((c) => `<th>${esc(c)}</th>`).join("")}</tr></thead><tbody>${arr(t.rows).map((row, i) => `<tr class="${hl.includes(i) ? "hl" : ""}">${arr(row).map((c, j) => (j === 0 ? `<th>${esc(c)}</th>` : `<td>${esc(c)}</td>`)).join("")}</tr>`).join("")}</tbody></table></div>${t.note ? `<p class="tnote">${esc(t.note)}</p>` : ""}`;
   }
 
+  const LVL = { risk: "집중 보완", watch: "주의", good: "안정" };
+  function subjCard(x) {
+    const li = (a) => `<ul>${arr(a).map((y) => `<li>${esc(y)}</li>`).join("")}</ul>`;
+    const lv = LVL[x.level] ? x.level : "watch";
+    return `<div class="sj sj-${lv}"><div class="sjh"><b>${esc(x.name)}</b><span class="sjl">${LVL[lv]}</span></div>
+      ${x.now ? `<p class="sjn">${esc(x.now)}</p>` : ""}
+      ${x.why ? `<div class="sjk">진단</div><p>${esc(x.why)}</p>` : ""}
+      ${arr(x.steps).length ? `<div class="sjk">보완 방법</div>${li(x.steps)}` : ""}
+      ${x.goal ? `<div class="sjk">목표</div><p class="sjg">${esc(x.goal)}</p>` : ""}
+      ${x.exam ? `<div class="sjk">시험 정보</div><p class="note">${esc(x.exam)}</p>` : ""}</div>`;
+  }
   function render(el, d, opts = {}) {
     const r = d.report || {};
     const name = r.name || d.name || "";
@@ -151,8 +162,11 @@
     if (tr && arr(tr.labels).length && arr(tr.series).length) {
       h += sec(tr.title || "성적 추이", `<div class="fig" data-trend="1"><svg></svg></div><div class="legend">${arr(tr.series).map((s, i) => `<span><i style="background:${COLORS[i % COLORS.length]}"></i>${esc(s.name)}</span>`).join("")}</div>`);
     }
+    if (arr(r.subjects).length) h += sec("과목별 진단과 보완 방법", `<div class="subj">${arr(r.subjects).map(subjCard).join("")}</div>`);
+    if (arr(r.context).length) h += sec("입시 변화와 이 학생에게 주는 의미", `<ul class="ana">${arr(r.context).map((a) => `<li><b>${esc(a.head)}</b> ${esc(a.body)}</li>`).join("")}</ul>`);
     if (arr(r.actions).length) h += sec("보완 실행 계획", `<div class="acts">${arr(r.actions).map((a) => `<div class="act"><div class="w">${esc(a.when)}</div><b>${esc(a.title)}</b>${li(a.items)}</div>`).join("")}</div>`);
     if (opts.internal && arr(r.checks).length) h += sec("확인이 필요한 부분", `<ol class="checks">${arr(r.checks).map((c) => `<li><b>${esc(c.title)}</b>: ${esc(c.body)}</li>`).join("")}</ol>`, `<span class="int">선생님만 보임</span>`);
+    if (arr(r.sources).length) h += sec("참고 자료", `<ol class="srcs">${arr(r.sources).map((x) => `<li>${/^https?:\/\//.test(x.url || "") ? `<a href="${esc(x.url)}" target="_blank" rel="noopener">${esc(x.title)}</a>` : esc(x.title)}${x.note ? ` <span class="note">${esc(x.note)}</span>` : ""}</li>`).join("")}</ol>`);
     h += `<p class="foot">리뉴젠 아카데미 · 입력 자료를 바탕으로 담임이 정리한 자료입니다.</p>`;
     el.innerHTML = `<div class="rp">${h}</div>`;
     if (tr) drawTrend(el.querySelector("[data-trend]"), tr);
@@ -197,6 +211,7 @@
     if (arr(r.needs).length) out.push("", "■ 보완 필요", ...arr(r.needs).map((x) => "- " + x));
     if (arr(r.analysis).length) out.push("", "■ 분석", ...arr(r.analysis).map((a) => `- ${a.head} ${a.body}`));
     arr(r.plans).forEach((p) => out.push("", "■ " + (p.title || "진학 계획"), p.desc || "", ...arr(p.events).map((e) => `- ${e.at} ${e.label}${e.detail ? " (" + e.detail + ")" : ""}`)));
+    if (arr(r.subjects).length) out.push("", "■ 과목별 보완", ...arr(r.subjects).map((x) => `- ${x.name}: ${x.now || ""} → ${arr(x.steps).join(" / ")}${x.goal ? " (목표: " + x.goal + ")" : ""}`));
     if (arr(r.actions).length) out.push("", "■ 보완 실행 계획", ...arr(r.actions).map((a) => `- [${a.when}] ${a.title}: ${arr(a.items).join(" / ")}`));
     return out.join("\n").trim();
   }
