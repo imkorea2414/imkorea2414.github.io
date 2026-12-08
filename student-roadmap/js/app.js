@@ -19,20 +19,39 @@
 
 
   // ── 로그인 ──
-  function loginView(msg = "") {
+  function loginView(msg = "", mode = "login", ok = "") {
     document.getElementById("logout").hidden = true;
     document.getElementById("who").textContent = "";
+    const su = mode === "signup";
     root.innerHTML = `<div class="login panel">
-      <h1>선생님 로그인</h1><p class="note">관리자가 만들어 드린 이메일과 비밀번호로 로그인하세요.</p>
-      ${msg ? `<div class="msg err">${esc(msg)}</div>` : ""}
-      <form id="lf"><label class="f" for="em">이메일</label><input class="i" id="em" type="email" autocomplete="username" required>
-      <label class="f" for="pw">비밀번호</label><input class="i" id="pw" type="password" autocomplete="current-password" required>
-      <div class="bar" style="margin-top:16px"><button class="btn pri" style="flex:1">로그인</button></div></form>
-      <p class="note" style="margin-top:14px">계정이 없거나 비밀번호를 잊었다면 관리자에게 문의해 주세요.</p></div>`;
+      <div class="tabs" style="margin-top:0"><button type="button" class="tab ${su ? "" : "on"}" id="t_in">로그인</button><button type="button" class="tab ${su ? "on" : ""}" id="t_up">회원가입</button></div>
+      <h1>${su ? "회원가입" : "로그인"}</h1>
+      <p class="note">${su ? "가입하면 관리자 승인 뒤에 쓸 수 있습니다." : "이메일과 비밀번호로 로그인하세요."}</p>
+      ${msg ? `<div class="msg err">${esc(msg)}</div>` : ""}${ok ? `<div class="msg">${esc(ok)}</div>` : ""}
+      <form id="lf">
+        ${su ? `<label class="f" for="nm">이름</label><input class="i" id="nm" required autocomplete="name" placeholder="관리자가 알아볼 수 있게 실명으로">` : ""}
+        <label class="f" for="em">이메일</label><input class="i" id="em" type="email" autocomplete="username" required>
+        <label class="f" for="pw">비밀번호${su ? " <small>8자 이상</small>" : ""}</label><input class="i" id="pw" type="password" autocomplete="${su ? "new-password" : "current-password"}" minlength="${su ? 8 : 1}" required>
+        ${su ? `<label class="f" for="pw2">비밀번호 확인</label><input class="i" id="pw2" type="password" autocomplete="new-password" required>` : ""}
+        <div class="bar" style="margin-top:16px"><button class="btn pri" style="flex:1">${su ? "가입하고 승인 요청" : "로그인"}</button></div>
+      </form>
+      <p class="note" style="margin-top:14px">${su ? "학생·학부모님은 가입할 필요 없이 선생님이 보내 드린 공유 링크로 보시면 됩니다." : "비밀번호를 잊었다면 관리자에게 문의해 주세요."}</p></div>`;
+    document.getElementById("t_in").onclick = () => loginView("", "login");
+    document.getElementById("t_up").onclick = () => loginView("", "signup");
     document.getElementById("lf").onsubmit = async (e) => {
       e.preventDefault();
-      const { error } = await sb.auth.signInWithPassword({ email: em.value.trim(), password: pw.value });
-      if (error) loginView(error.message === "Invalid login credentials" ? "이메일 또는 비밀번호가 맞지 않습니다." : "로그인하지 못했습니다: " + error.message);
+      const email = em.value.trim(), password = pw.value;
+      if (!su) {
+        const { error } = await sb.auth.signInWithPassword({ email, password });
+        if (error) loginView(error.message === "Invalid login credentials" ? "이메일 또는 비밀번호가 맞지 않습니다." : error.message === "Email not confirmed" ? "이메일 확인이 아직 안 된 계정입니다. 관리자에게 문의해 주세요." : "로그인하지 못했습니다: " + error.message);
+        return;
+      }
+      if (password !== pw2.value) return loginView("비밀번호 확인이 맞지 않습니다.", "signup");
+      const name = nm.value.trim();
+      const { data, error } = await sb.auth.signUp({ email, password, options: { data: { name } } });
+      if (error) return loginView(/registered|exists/i.test(error.message) ? "이미 가입된 이메일입니다. 로그인해 주세요." : /not allowed|disabled/i.test(error.message) ? "지금은 회원가입을 받지 않고 있습니다. 관리자에게 문의해 주세요." : "가입하지 못했습니다: " + error.message, "signup");
+      if (!data.session) return loginView("", "login", "가입했습니다. 이메일로 온 확인 링크를 누른 뒤 로그인해 주세요.");
+      // 로그인된 상태 → 승인 요청은 accessView에서 자동으로 보냄
     };
   }
 
@@ -45,59 +64,72 @@
     if (ok !== true) return accessView();
     root.innerHTML = `<div class="app"><aside class="side noprint">
         <button class="btn pri" id="new">+ 새 학생</button>
-        ${S.admin ? `<button class="btn" id="mem">사용자 관리</button>` : ""}
+        ${S.admin ? `<button class="btn" id="mem">사용자 관리 <span class="dot ok" id="pend" hidden></span></button>` : ""}
         <input class="i" id="q" placeholder="이름 검색" value="${esc(S.q)}">
         <div class="list" id="list"></div></aside>
       <main class="main"><div class="wrap" id="main"></div></main></div>`;
     document.getElementById("new").onclick = () => { S.cur = null; history.replaceState(null, "", location.pathname); formView(); renderList(); };
     document.getElementById("q").oninput = (e) => { S.q = e.target.value; renderList(); };
-    if (S.admin) document.getElementById("mem").onclick = () => membersView();
+    if (S.admin) { document.getElementById("mem").onclick = () => membersView(); countPending(); }
     await loadList();
     const id = location.hash.startsWith("#s-") ? location.hash.slice(3) : null;
     if (id) open(id); else homeView();
   }
 
 
-  // ── 등록되지 않은 계정 ──
-  function accessView() {
-    root.innerHTML = `<div class="login panel"><h1>등록된 계정이 아닙니다</h1>
-      <p class="note">${esc(S.session.user.email || "")}</p>
-      <p>이 앱은 학생 성적·생활 정보를 다루기 때문에 <b>관리자가 등록한 계정</b>만 쓸 수 있습니다. 사용하려면 관리자에게 이 이메일 주소의 등록을 부탁해 주세요.</p>
-      <div class="bar" style="margin-top:14px"><button class="btn" id="out">다른 계정으로 로그인</button></div>
-      <p class="note" style="margin-top:16px">학생·학부모님은 선생님이 보내드린 공유 링크로 리포트를 보실 수 있습니다.</p></div>`;
+  // ── 승인 전 계정 ──
+  async function accessView() {
+    const u = S.session.user;
+    let { data: me } = await sb.from("sr_members").select("*").eq("user_id", u.id).maybeSingle();
+    if (!me) {
+      const name = (u.user_metadata && (u.user_metadata.name || u.user_metadata.full_name)) || "";
+      const { error } = await sb.from("sr_members").insert({ user_id: u.id, email: (u.email || "").toLowerCase(), name });
+      if (!error) me = { status: "pending", requested_at: new Date().toISOString() };
+    }
+    const body = !me ? `<div class="msg err">승인 요청을 보내지 못했습니다. 새로고침해 주세요.</div>`
+      : me.status === "pending" ? `<div class="msg">가입이 완료되어 <b>관리자 승인을 기다리고 있습니다</b> (${esc(fmtDate(me.requested_at))} 요청). 승인되면 이 화면을 새로고침해 주세요.</div>`
+      : `<div class="msg err">이 계정은 사용이 승인되지 않았습니다. 필요하면 관리자에게 문의해 주세요.</div>`;
+    root.innerHTML = `<div class="login panel"><h1>승인 대기</h1><p class="note">${esc(u.email || "")}</p>${body}
+      <div class="bar" style="margin-top:14px"><button class="btn pri" id="rf">새로고침</button><button class="btn" id="out">로그아웃</button></div>
+      <p class="note" style="margin-top:16px">학생 성적·생활 정보를 다루기 때문에 관리자가 확인한 계정만 쓸 수 있습니다.</p></div>`;
+    document.getElementById("rf").onclick = () => route();
     document.getElementById("out").onclick = () => sb.auth.signOut();
   }
 
   // ── 사용자 관리 (관리자) ──
+  async function countPending() {
+    const { count } = await sb.from("sr_members").select("user_id", { count: "exact", head: true }).eq("status", "pending");
+    const d = document.getElementById("pend");
+    if (d) { d.hidden = !count; d.textContent = `승인 대기 ${count || 0}`; }
+  }
   async function membersView(note = "", err = false) {
     S.cur = null; history.replaceState(null, "", location.pathname); renderList();
     const main = document.getElementById("main");
-    const { data, error } = await sb.from("sr_allowed").select("*").order("added_at", { ascending: true });
+    const { data, error } = await sb.from("sr_members").select("*").order("requested_at", { ascending: false });
     if (error) { main.innerHTML = `<div class="msg err">${esc(error.message)}</div>`; return; }
-    const me = (S.session.user.email || "").toLowerCase();
+    const me = S.session.user.id;
+    const st = { pending: "승인 대기", approved: "사용 중", rejected: "거절·중지" };
+    const ord = { pending: 0, approved: 1, rejected: 2 };
+    const rows = data.slice().sort((x, y) => ord[x.status] - ord[y.status]);
+    const pend = rows.filter((m) => m.status === "pending").length;
     main.innerHTML = `<div class="panel"><h1 style="margin:0 0 6px;font-size:26px">사용자 관리</h1>
-      <p class="note">여기에 등록한 이메일만 학생 자료를 보고 쓸 수 있습니다. 로그인 계정(이메일·비밀번호)은 Supabase 대시보드 → Authentication → Users → Add user에서 'Auto Confirm User'를 켜고 만들어 주세요. '관리자'는 이 목록을 고칠 수 있습니다.</p>
+      <p class="note">앱 주소를 알려 주면 누구나 회원가입할 수 있고, 여기서 <b>승인</b>해야 학생 자료를 보고 쓸 수 있습니다. '관리자'로 지정한 사람도 승인할 수 있습니다.</p>
+      <div class="bar"><input class="i sm" id="applink" readonly value="${esc(location.href.split("#")[0].split("?")[0])}" style="flex:1 1 260px"><button class="btn" id="cpl">앱 주소 복사</button></div>
       ${note ? `<div class="msg ${err ? "err" : ""}">${esc(note)}</div>` : ""}
-      <form id="af" class="grid3" style="align-items:end;margin-top:8px">
-        <div><label class="f" for="ae">이메일</label><input class="i" id="ae" type="email" required placeholder="teacher@gmail.com"></div>
-        <div><label class="f" for="an">이름</label><input class="i" id="an" placeholder="김선생"></div>
-        <div class="bar"><label style="display:flex;gap:6px;align-items:center;min-height:44px"><input type="checkbox" id="aa"> 관리자</label><button class="btn pri">등록</button></div>
-      </form>
-      ${data.length ? `<div class="tw" style="margin-top:16px"><table><thead><tr><th>이름</th><th>이메일</th><th>권한</th><th>등록일</th><th>관리</th></tr></thead><tbody>${data.map((m) => `<tr><th>${esc(m.name || "-")}</th><td>${esc(m.email)}</td><td>${m.is_admin ? `<span class="dot ok">관리자</span>` : "사용자"}</td><td>${esc(fmtDate(m.added_at))}</td><td><div class="bar" style="justify-content:center"><button class="btn" data-a="${m.is_admin ? "unadm" : "adm"}" data-e="${esc(m.email)}">${m.is_admin ? "관리자 해제" : "관리자로 지정"}</button><button class="btn warn" data-a="del" data-e="${esc(m.email)}">삭제</button></div></td></tr>`).join("")}</tbody></table></div>`
-      : `<p class="msg">아직 등록한 계정이 없습니다.</p>`}</div>`;
-    document.getElementById("af").onsubmit = async (e) => {
-      e.preventDefault();
-      const email = document.getElementById("ae").value.trim().toLowerCase();
-      const { error: x } = await sb.from("sr_allowed").insert({ email, name: document.getElementById("an").value.trim() || null, is_admin: document.getElementById("aa").checked, added_by: S.session.user.id });
-      membersView(x ? (x.code === "23505" ? "이미 등록된 이메일입니다." : "등록하지 못했습니다: " + x.message) : `${email}을(를) 등록했습니다.`, !!x);
-    };
+      ${pend ? `<div class="msg"><b>승인 대기 ${pend}명</b>이 있습니다.</div>` : ""}
+      ${rows.length ? `<div class="tw" style="margin-top:12px"><table><thead><tr><th>이름</th><th>이메일</th><th>상태</th><th>가입일</th><th>관리</th></tr></thead><tbody>${rows.map((m) => `<tr class="${m.status === "pending" ? "hl" : ""}"><th>${esc(m.name || "-")}${m.is_admin ? ` <span class="dot ok">관리자</span>` : ""}</th><td>${esc(m.email || "")}</td><td>${st[m.status]}</td><td>${esc(fmtDate(m.requested_at))}</td><td><div class="bar" style="justify-content:center;flex-wrap:nowrap">${
+        m.status !== "approved" ? `<button class="btn pri sm" data-a="ok" data-u="${esc(m.user_id)}">승인</button>` : ""}${
+        m.status === "pending" ? `<button class="btn sm" data-a="no" data-u="${esc(m.user_id)}">거절</button>` : ""}${
+        m.status === "approved" ? `<button class="btn sm" data-a="${m.is_admin ? "unadm" : "adm"}" data-u="${esc(m.user_id)}">${m.is_admin ? "관리자 해제" : "관리자로 지정"}</button><button class="btn warn sm" data-a="no" data-u="${esc(m.user_id)}">사용 중지</button>` : ""}</div></td></tr>`).join("")}</tbody></table></div>`
+      : `<p class="msg">아직 가입한 사람이 없습니다.</p>`}</div>`;
+    document.getElementById("cpl").onclick = async () => { try { await navigator.clipboard.writeText(document.getElementById("applink").value); membersView("앱 주소를 복사했습니다. 선생님께 보내 주세요."); } catch { document.getElementById("applink").select(); } };
     main.querySelectorAll("button[data-a]").forEach((b) => (b.onclick = async () => {
-      const a = b.dataset.a, em = b.dataset.e;
-      if (em === me && a !== "adm") return membersView("본인 계정은 삭제하거나 관리자 해제할 수 없습니다.", true);
-      if (a === "del" && !b.dataset.sure) { b.dataset.sure = "1"; b.textContent = "한 번 더 누르면 삭제"; return; }
-      const q = a === "del" ? sb.from("sr_allowed").delete().eq("email", em) : sb.from("sr_allowed").update({ is_admin: a === "adm" }).eq("email", em);
-      const { error: x } = await q;
-      membersView(x ? "바꾸지 못했습니다: " + x.message : "저장했습니다.", !!x);
+      const a = b.dataset.a, u = b.dataset.u;
+      if (u === me && (a === "no" || a === "unadm")) return membersView("본인 계정은 중지하거나 관리자 해제할 수 없습니다.", true);
+      const patch = a === "ok" ? { status: "approved" } : a === "no" ? { status: "rejected", is_admin: false } : { is_admin: a === "adm" };
+      const { error: x } = await sb.from("sr_members").update({ ...patch, decided_at: new Date().toISOString(), decided_by: me }).eq("user_id", u);
+      membersView(x ? "바꾸지 못했습니다: " + x.message : a === "ok" ? "승인했습니다. 그 사람이 새로고침하면 바로 쓸 수 있습니다." : "저장했습니다.", !!x);
+      countPending();
     }));
   }
 
