@@ -167,7 +167,7 @@
     if (arr(r.actions).length) h += sec("보완 실행 계획", `<div class="acts">${arr(r.actions).map((a) => `<div class="act"><div class="w">${esc(a.when)}</div><b>${esc(a.title)}</b>${li(a.items)}</div>`).join("")}</div>`);
     if (opts.internal && arr(r.checks).length) h += sec("확인이 필요한 부분", `<ol class="checks">${arr(r.checks).map((c) => `<li><b>${esc(c.title)}</b>: ${esc(c.body)}</li>`).join("")}</ol>`, `<span class="int">선생님만 보임</span>`);
     if (arr(r.sources).length) h += sec("참고 자료", `<ol class="srcs">${arr(r.sources).map((x) => `<li>${/^https?:\/\//.test(x.url || "") ? `<a href="${esc(x.url)}" target="_blank" rel="noopener">${esc(x.title)}</a>` : esc(x.title)}${x.note ? ` <span class="note">${esc(x.note)}</span>` : ""}</li>`).join("")}</ol>`);
-    h += `<p class="foot">리뉴젠 아카데미 · 입력 자료를 바탕으로 담임이 정리한 자료입니다.</p>`;
+    h += `<p class="foot">리뉴젠 로드맵 · 입력 자료를 바탕으로 담임이 정리한 자료입니다.</p>`;
     el.innerHTML = `<div class="rp">${h}</div>`;
     if (tr) drawTrend(el.querySelector("[data-trend]"), tr);
   }
