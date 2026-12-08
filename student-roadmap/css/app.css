@@ -131,3 +131,6 @@ select.i.sm{padding:6px 6px}
 .help th{background:var(--tint)}
 .help .hhead{display:flex;align-items:flex-start;gap:12px;justify-content:space-between}
 .help section{scroll-margin-top:12px}
+
+.side .drv{display:block;font-size:14px;color:var(--teal);text-decoration:none;padding:6px 2px}
+.side .drv:hover{text-decoration:underline}

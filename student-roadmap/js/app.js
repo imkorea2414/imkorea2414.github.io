@@ -4,6 +4,8 @@
   const sb = supabase.createClient(window.SR_CONFIG.url, window.SR_CONFIG.key);
   const root = document.getElementById("root");
   const S = { session: null, list: [], cur: null, busy: false, q: "" };
+  const DRIVE_ROOT = "https://drive.google.com/drive/folders/13kZ4XJHfpE7zaHwIT6BMCsCGkAkw3rYX";
+  const safeUrl = (u) => (/^https:\/\//.test(u || "") ? u : "");
   const FIELDS = [
     ["goal", "진학 목표", "예: 수시 학생부교과 일반 (검정고시 + 수능최저) / 학과 미정, 2028학년도 지원 예상", 2],
     ["career", "진로 적성", "흥미(예: R 현실형·C 관습형), 적성, 가치관, 관심 직업", 3],
@@ -66,6 +68,7 @@
         <button class="btn pri" id="new">+ 새 학생</button>
         ${S.admin ? `<button class="btn" id="mem">사용자 관리 <span class="dot ok" id="pend" hidden></span></button>` : ""}
         <input class="i" id="q" placeholder="이름 검색" value="${esc(S.q)}">
+        <a class="drv" href="${DRIVE_ROOT}" target="_blank" rel="noopener">구글 드라이브 자료 폴더 ↗</a>
         <div class="list" id="list"></div></aside>
       <main class="main"><div class="wrap" id="main"></div></main></div>`;
     document.getElementById("new").onclick = () => { S.cur = null; history.replaceState(null, "", location.pathname); formView(); renderList(); };
@@ -183,6 +186,8 @@
       <div class="grid3"><div><label class="f" for="name">이름</label><input class="i" id="name" required value="${esc(c ? c.name : "")}"></div>
       <div><label class="f" for="age">나이</label><input class="i" id="age" type="number" min="5" max="40" value="${esc(c ? c.age ?? "" : "")}"></div>
       <div><label class="f" for="entered">입소 시기</label><input class="i" id="entered" placeholder="2026년 2월" value="${esc(c ? c.entered ?? "" : "")}"></div></div>
+      <label class="f" for="drive">구글 드라이브 자료 폴더</label><input class="i" id="drive" type="url" placeholder="https://drive.google.com/drive/folders/... (학생 이름 폴더 주소)" value="${esc(((c && c.input) || {}).drive || "")}">
+      <p class="note" style="margin:4px 0 0">드라이브 '리뉴젠 학생 로드맵 자료' 폴더 안의 이 학생 폴더 주소를 붙여 넣으면 리포트 위에 바로가기 버튼이 생깁니다.</p>
       ${FIELDS.slice(0, 4).map(fieldHTML).join("")}
       <h2 class="fh">성적 기록</h2><div id="scbox"></div>
       ${FIELDS.slice(4).map(fieldHTML).join("")}
@@ -202,6 +207,7 @@
   function readForm() {
     const v = (id) => document.getElementById(id).value.trim();
     const input = {}; FIELDS.forEach(([k]) => (input[k] = v(k)));
+    input.drive = safeUrl(v("drive"));
     return { name: v("name"), age: v("age") ? +v("age") : null, entered: v("entered") || null, input };
   }
 
@@ -250,7 +256,7 @@
     const main = document.getElementById("main");
     const link = c.share_enabled && c.share_token ? shareUrl(c.share_token) : "";
     main.innerHTML = `<div class="noprint" style="margin-bottom:18px">
-      <div class="bar"><button class="btn pri" id="rm">로드맵 편집</button><button class="btn" id="ed">입력 자료 보기·수정</button><button class="btn" id="cp">요약 복사</button><button class="btn" id="pr">인쇄·PDF</button><button class="btn" id="prm">로드맵만 인쇄 (가로)</button><span style="flex:1"></span><button class="btn warn" id="dl">삭제</button></div>
+      <div class="bar"><button class="btn pri" id="rm">로드맵 편집</button><button class="btn" id="ed">입력 자료 보기·수정</button><button class="btn" id="cp">요약 복사</button><button class="btn" id="pr">인쇄·PDF</button><button class="btn" id="prm">로드맵만 인쇄 (가로)</button>${(() => { const d = safeUrl(((c.input) || {}).drive); return `<a class="btn" href="${esc(d || DRIVE_ROOT)}" target="_blank" rel="noopener">${d ? "드라이브 자료 ↗" : "드라이브 (전체 폴더) ↗"}</a>`; })()}<span style="flex:1"></span><button class="btn warn" id="dl">삭제</button></div>
       <div class="panel share"><b>학생·학부모 공유</b>
         ${link ? `<p class="note" style="margin:4px 0 8px">이 링크를 받은 사람은 로그인 없이 리포트를 볼 수 있습니다. '확인이 필요한 부분'은 보이지 않습니다.</p>
           <div class="bar"><input class="i" id="lk" readonly value="${esc(link)}"><button class="btn pri" id="lc">링크 복사</button><a class="btn" href="${esc(link)}" target="_blank" rel="noopener">미리보기</a></div>
