@@ -3,7 +3,7 @@
   const esc = (v) => String(v ?? "").replace(/[&<>"']/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[c]));
   const arr = (v) => (Array.isArray(v) ? v : []);
   const COLORS = ["#2f6fbf", "#d0483f", "#0b6e69", "#8a5cc7", "#e0a030", "#3a9a5b", "#c2549b"];
-  const LV = { focus: "검정고시 집중", base: "기초 과정", ma: "중A", mb: "중B", a: "고A", b: "고B 이상", gap: "계획 없음" };
+  const LV = { focus: "검정고시 집중", base: "기초 과정", ma: "중A", mb: "중B", a: "고A", b: "고B", c: "고C·수능", gap: "계획 없음" };
 
   function fmtDate(d) {
     if (!d) return "-";
@@ -19,16 +19,20 @@
   function roadmap(p, name, age) {
     const sy = +p.startYear || new Date().getFullYear();
     const ey = Math.max(+p.endYear || sy + 1, sy);
-    const M = (ey - sy + 1) * 12;
-    const idx = (s) => { const v = ym(s); return v ? (v.y - sy) * 12 + (v.m - 1) : null; };
+    const sm = Math.min(12, Math.max(1, +p.startMonth || 1)); // 타임라인 시작 달 (예: 11월 입소면 11)
+    const M = (ey - sy + 1) * 12 - (sm - 1);
+    const idx = (s) => { const v = ym(s); return v ? (v.y - sy) * 12 + (v.m - 1) - (sm - 1) : null; };
     const pos = (i) => Math.max(0, Math.min(100, (i / M) * 100));
     const ageStart = +p.ageStart || +age || null;
     const segs = arr(p.segments);
     const subs = arr(p.subjects).length ? arr(p.subjects) : ["국어", "수학", "영어", "과학", "사회"];
     const ROW = 46, GAP = 8;
     let tl = "";
+    const yearX = [];
     for (let i = 0; i <= ey - sy + 1; i++) {
-      const x = pos(i * 12);
+      const at = i === 0 ? 0 : i * 12 - (sm - 1); // 0번은 시작 지점, 나머지는 각 해 1월
+      const x = pos(at);
+      yearX.push(x);
       tl += `<div class="rm-tick" style="left:${x}%;top:36px;height:104px"></div>`;
       if (ageStart) tl += `<div class="rm-age" style="left:${x}%">${esc(ageStart + i)}</div>`;
       tl += `<div class="rm-year" style="left:${x}%;top:146px">${esc(sy + i)}</div>`;
@@ -36,7 +40,7 @@
     segs.forEach((s) => {
       const a = idx(s.from), b = idx(s.to);
       if (a == null || b == null) return;
-      if (a % 12) tl += `<div class="rm-tick" style="left:${pos(a)}%;top:70px;height:62px"></div>`;
+      if (a > 0 && (a + sm - 1) % 12) tl += `<div class="rm-tick" style="left:${pos(a)}%;top:70px;height:62px"></div>`;
       tl += `<div class="rm-seg" style="left:${pos(a)}%;width:${pos(b + 1) - pos(a)}%">${esc(s.label)}</div>`;
     });
     tl = `<div class="rm-axis"></div>` + tl;
@@ -46,7 +50,6 @@
       tl = tl.replace('<div class="rm-axis"></div>', `<div class="rm-axis"></div><div class="rm-cur" style="left:${pos(a)}%;width:${pos(b + 1) - pos(a)}%"></div>`);
     }
     // 시험 박스: 겹치면 아랫줄로 내린다 (첫 줄은 연도 글자와도 겹치지 않게)
-    const yearX = Array.from({ length: ey - sy + 2 }, (_, i) => pos(i * 12));
     const evs = arr(p.events).map((e) => {
       const a = idx(e.at);
       if (a == null) return null;

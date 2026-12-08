@@ -2,7 +2,7 @@
 // window.SRE.open({ el, sb, student, onDone(msg), onCancel })
 (function () {
   const { esc } = window.SR;
-  const LEVELS = [["a", "고A"], ["b", "고B 이상"], ["ma", "중A"], ["mb", "중B"], ["base", "기초 과정"], ["focus", "검정고시 집중"], ["gap", "계획 없음"]];
+  const LEVELS = [["a", "고A"], ["b", "고B"], ["c", "고C·수능"], ["ma", "중A"], ["mb", "중B"], ["base", "기초 과정"], ["focus", "검정고시 집중"], ["gap", "계획 없음"]];
   const DEF_SUBJ = ["국어", "수학", "영어", "과학", "사회"];
   const arr = (v) => (Array.isArray(v) ? v : []);
   const pad = (n) => String(n).padStart(2, "0");
@@ -52,7 +52,7 @@
       }
       if (o.csat && `${y}-11` >= start && `${y}-11` <= end) events.push({ at: `${y}-11`, label: `${y + 1}학년도 수능`, detail: "" });
     }
-    return { startYear: sy, endYear: ey, segments: segs, events };
+    return { startYear: sy, startMonth: mOf(start) >= 7 ? Math.max(1, mOf(start) - 1) : 1, endYear: ey, segments: segs, events };
   }
 
   // ── 기본 틀 (리뉴젠 일정: 1-3월 / 4-8월 / 9-12월, 4월·8월 고졸 검정고시) ──
@@ -122,6 +122,7 @@
     p.blocks = blocks;
     p.startYear = +ep.startYear || new Date().getFullYear();
     p.endYear = Math.max(+ep.endYear || p.startYear, p.startYear);
+    p.startMonth = Math.min(12, Math.max(1, +ep.startMonth || 1));
     p.ageStart = ep.ageStart === "" ? "" : +ep.ageStart;
     p.segments = arr(ep.segments).map((x) => ({ ...x, label: (x.label || "").trim() || autoLabel(x) }));
     const now = `${new Date().getFullYear()}-${pad(new Date().getMonth() + 1)}`;
@@ -163,7 +164,7 @@
     function monthOpts(val, min) {
       const ep = curEp(); if (!ep) return "";
       const sy = +ep.startYear || new Date().getFullYear(), ey = Math.max(+ep.endYear || sy, sy);
-      let list = ymRange(`${sy}-01`, `${ey}-12`);
+      let list = ymRange(`${sy}-${pad(+ep.startMonth || 1)}`, `${ey}-12`);
       if (min) list = list.filter((v) => v >= min);
       if (val && !list.includes(val)) list = [val, ...list];
       return `${val ? "" : '<option value="">시기 선택</option>'}${list.map((v) => `<option value="${v}" ${v === val ? "selected" : ""}>${ymLabel(v)}</option>`).join("")}`;
@@ -208,6 +209,8 @@
             <div class="grid3"><div><label class="f">시작 연도</label>${input("startYear", ep.startYear, 'type="number" min="2000" max="2100"')}</div>
             <div><label class="f">끝 연도</label>${input("endYear", ep.endYear, 'type="number" min="2000" max="2100"')}</div>
             <div><label class="f">시작 연도 나이</label>${input("ageStart", ep.ageStart, 'type="number" min="5" max="40"')}</div></div>
+            <label class="f">막대 시작 달 <small>연도 중간에 입소하면 그 달부터 그려 빈칸을 줄입니다</small></label>
+            <select class="i sm" data-p="startMonth">${Array.from({ length: 12 }, (_, k) => k + 1).map((m) => `<option value="${m}" ${m === (+ep.startMonth || 1) ? "selected" : ""}>${m}월부터</option>`).join("")}</select>
             <p class="hint">${ep.ageStart !== "" && ep.startYear ? Array.from({ length: Math.max(1, +ep.endYear - +ep.startYear + 2) }, (_, k) => `${+ep.startYear + k}년 ${+ep.ageStart + k}세`).join(" → ") : "나이를 넣으면 연도별 나이가 막대 위에 표시됩니다."}</p>
             <label class="f">현재 시기 <small>빨간 막대</small></label>
             <select class="i sm" data-p="curMode"><option value="auto" ${ep.curMode === "auto" ? "selected" : ""}>오늘 날짜 기준 자동</option>${ep.segments.map((x, i) => `<option value="${i}" ${ep.curMode === String(i) ? "selected" : ""}>${i + 1}번 구간: ${esc(x.label || autoLabel(x))} (${ymLabel(x.from)}~)</option>`).join("")}<option value="none" ${ep.curMode === "none" ? "selected" : ""}>표시 안 함</option>${ep.curMode === "keep" ? `<option value="keep" selected>지금 값 유지</option>` : ""}</select>
@@ -280,7 +283,7 @@
       }
       setPath(curEp(), p, t.value);
       if (/^segments\.\d+\.(to|from)$/.test(p)) { chain(curEp()); E.dirty = true; render(); return; }
-      if (/^(startYear|endYear|ageStart|curMode)$/.test(p) && t.tagName === "SELECT") { E.dirty = true; render(); return; }
+      if (/^(startYear|endYear|ageStart|curMode|startMonth)$/.test(p) && t.tagName === "SELECT") { E.dirty = true; render(); return; }
       if (/^(title)$/.test(p)) { const b = el.querySelector(`.tab[data-i="${E.i}"]`); if (b) b.textContent = t.value || `계획 ${E.i + 1}`; }
       if (/^segments\.\d+\.label$/.test(p)) { /* 표 머리 갱신은 다시 그릴 때 */ }
       schedule();
