@@ -26,19 +26,17 @@
     document.getElementById("logout").hidden = true;
     document.getElementById("who").textContent = "";
     root.innerHTML = `<div class="login panel">
-      <h1>선생님 로그인</h1><p class="note">관리자가 등록한 계정만 쓸 수 있습니다.</p>
+      <h1>선생님 로그인</h1><p class="note">관리자가 만들어 드린 이메일과 비밀번호로 로그인하세요.</p>
       ${msg ? `<div class="msg err">${esc(msg)}</div>` : ""}
-      <button class="btn pri" type="button" id="gg" style="width:100%;margin-top:8px">Google 계정으로 로그인</button>
-      <details style="margin-top:16px" hidden><summary class="note" style="cursor:pointer">이메일·비밀번호로 로그인</summary>
       <form id="lf"><label class="f" for="em">이메일</label><input class="i" id="em" type="email" autocomplete="username" required>
       <label class="f" for="pw">비밀번호</label><input class="i" id="pw" type="password" autocomplete="current-password" required>
-      <div class="bar" style="margin-top:16px"><button class="btn" style="flex:1">로그인</button></div></form></details></div>`;
+      <div class="bar" style="margin-top:16px"><button class="btn pri" style="flex:1">로그인</button></div></form>
+      <p class="note" style="margin-top:14px">계정이 없거나 비밀번호를 잊었다면 관리자에게 문의해 주세요.</p></div>`;
     document.getElementById("lf").onsubmit = async (e) => {
       e.preventDefault();
       const { error } = await sb.auth.signInWithPassword({ email: em.value.trim(), password: pw.value });
-      if (error) loginView("로그인하지 못했습니다: " + error.message);
+      if (error) loginView(error.message === "Invalid login credentials" ? "이메일 또는 비밀번호가 맞지 않습니다." : "로그인하지 못했습니다: " + error.message);
     };
-    document.getElementById("gg").onclick = () => sb.auth.signInWithOAuth({ provider: "google", options: { redirectTo: location.href.split("#")[0].split("?")[0] } });
   }
 
   async function route() {
@@ -81,10 +79,10 @@
     if (error) { main.innerHTML = `<div class="msg err">${esc(error.message)}</div>`; return; }
     const me = (S.session.user.email || "").toLowerCase();
     main.innerHTML = `<div class="panel"><h1 style="margin:0 0 6px;font-size:26px">사용자 관리</h1>
-      <p class="note">여기에 등록한 이메일만 로그인해서 학생 자료를 보고 쓸 수 있습니다. 등록되지 않은 계정은 로그인해도 아무것도 볼 수 없습니다. '관리자'는 이 목록을 고칠 수 있습니다.</p>
+      <p class="note">여기에 등록한 이메일만 학생 자료를 보고 쓸 수 있습니다. 로그인 계정(이메일·비밀번호)은 Supabase 대시보드 → Authentication → Users → Add user에서 'Auto Confirm User'를 켜고 만들어 주세요. '관리자'는 이 목록을 고칠 수 있습니다.</p>
       ${note ? `<div class="msg ${err ? "err" : ""}">${esc(note)}</div>` : ""}
       <form id="af" class="grid3" style="align-items:end;margin-top:8px">
-        <div><label class="f" for="ae">이메일 (Google 계정)</label><input class="i" id="ae" type="email" required placeholder="teacher@gmail.com"></div>
+        <div><label class="f" for="ae">이메일</label><input class="i" id="ae" type="email" required placeholder="teacher@gmail.com"></div>
         <div><label class="f" for="an">이름</label><input class="i" id="an" placeholder="김선생"></div>
         <div class="bar"><label style="display:flex;gap:6px;align-items:center;min-height:44px"><input type="checkbox" id="aa"> 관리자</label><button class="btn pri">등록</button></div>
       </form>
