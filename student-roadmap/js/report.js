@@ -45,10 +45,23 @@
       const a = idx(c.from), b = idx(c.to) ?? a;
       tl = tl.replace('<div class="rm-axis"></div>', `<div class="rm-axis"></div><div class="rm-cur" style="left:${pos(a)}%;width:${pos(b + 1) - pos(a)}%"></div>`);
     }
-    arr(p.events).forEach((e) => {
+    // 시험 박스: 겹치면 아랫줄로 내린다 (첫 줄은 연도 글자와도 겹치지 않게)
+    const yearX = Array.from({ length: ey - sy + 2 }, (_, i) => pos(i * 12));
+    const evs = arr(p.events).map((e) => {
       const a = idx(e.at);
-      if (a == null) return;
-      tl += `<div class="rm-ev" style="left:${pos(a)}%;top:132px"><span class="bx">${esc(e.label).replace(" ", "<br>")}</span>${e.detail ? `<div class="dt">${esc(e.detail)}</div>` : ""}</div>`;
+      if (a == null) return null;
+      const ex = segs.some((g) => g.to === e.at) ? a + 1 : segs.some((g) => g.from === e.at) ? a : a + 0.5;
+      return { e, x: pos(ex) };
+    }).filter(Boolean).sort((u, v) => u.x - v.x);
+    const rows = [];
+    let maxRow = 0;
+    evs.forEach((it) => {
+      let r = 0;
+      while ((rows[r] || []).some((x) => Math.abs(x - it.x) < 12.5) || (r === 0 && yearX.some((y) => Math.abs(y - it.x) < 7))) r++;
+      (rows[r] = rows[r] || []).push(it.x);
+      maxRow = Math.max(maxRow, r);
+      const e = it.e;
+      tl += `<div class="rm-ev" style="left:${it.x}%;top:${132 + r * 64}px"><span class="bx">${esc(e.label).replace(" ", "<br>")}</span>${e.detail ? `<div class="dt">${esc(e.detail)}</div>` : ""}</div>`;
     });
 
     let blocks = "";
@@ -73,7 +86,7 @@
       ${p.note ? `<div class="rm-note">${esc(p.note)}</div>` : ""}
       <div class="rm-head"><div class="rm-name">${esc(name)}${age ? `(${esc(age)})` : ""}</div><div class="rm-tags">${tags}</div></div>
       <div class="rm-body">
-        <div class="rm-tl">${tl}</div>
+        <div class="rm-tl" style="height:${250 + maxRow * 64}px">${tl}</div>
         <div class="rm-lab"><span>신앙/선교</span></div><div class="rm-txt">${esc(p.faith || "-")}</div>
         <div class="rm-lab"><span>생활</span></div><div class="rm-txt">${esc(p.life || "-")}</div>
         <div class="rm-lab"><span>학습</span></div><div></div>

@@ -90,3 +90,10 @@ select.i.sm{padding:6px 6px}
 .newbox{margin-top:18px;border-top:1px dashed var(--line);padding-top:12px}
 @media(max-width:860px){.edg{grid-template-columns:1fr}}
 .joined{font-size:13px;color:var(--teal);background:#e8f6f1;border-radius:8px;padding:8px;text-align:center}
+.quick{background:#eef8f4 !important;border-color:#bfe5d8 !important}
+.qgrid{display:grid;grid-template-columns:1.4fr .7fr .7fr 1.6fr;gap:10px}
+.qgrid .row2{margin-top:0}
+.hint{font-size:13px;color:var(--teal);margin:6px 0 0}
+.row3 .from{white-space:nowrap;font-size:14px;color:var(--mute);display:flex;align-items:center;gap:4px}
+.row3 select.i{flex:1;min-width:0}
+@media(max-width:700px){.qgrid{grid-template-columns:1fr 1fr}}

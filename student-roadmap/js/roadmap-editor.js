@@ -8,25 +8,56 @@
   const pad = (n) => String(n).padStart(2, "0");
   const ymOf = (d) => `${d.getFullYear()}-${pad(d.getMonth() + 1)}`;
   const clone = (o) => JSON.parse(JSON.stringify(o));
+  // 연월 계산 도우미
+  const ymAdd = (ym, k) => { const [y, m] = ym.split("-").map(Number); const t = y * 12 + (m - 1) + k; return `${Math.floor(t / 12)}-${pad((t % 12) + 1)}`; };
+  const ymLabel = (ym) => { if (!ym) return ""; const [y, m] = ym.split("-").map(Number); return `${y}년 ${m}월`; };
+  const ymRange = (a, b) => { const out = []; for (let x = a; x <= b && out.length < 120; x = ymAdd(x, 1)) out.push(x); return out; };
+  const mOf = (ym) => +ym.split("-")[1];
+  const autoLabel = (s) => (s.from && s.to ? (s.from === s.to ? `${mOf(s.from)}월` : `${mOf(s.from)}-${mOf(s.to)}월`) : "");
+  // 나누는 방식: 각 덩어리의 [시작월, 끝월] (끝월이 시작월보다 작으면 다음 해로 넘어감)
+  const PRESETS = {
+    renewgen: { name: "리뉴젠 기본 (1-3월 · 4-8월 · 9-12월)", parts: [[1, 3], [4, 8], [9, 12]] },
+    half: { name: "반년 (1-6월 · 7-12월)", parts: [[1, 6], [7, 12]] },
+    quarter: { name: "분기 (3개월씩)", parts: [[1, 3], [4, 6], [7, 9], [10, 12]] },
+    term: { name: "학기 (3-8월 · 9-2월)", parts: [[3, 8], [9, 2]] },
+    year: { name: "1년씩", parts: [[1, 12]] },
+  };
+  function partEnd(ym, parts) {
+    const [y, m] = ym.split("-").map(Number);
+    for (const [a, b] of parts) {
+      if (a <= b && m >= a && m <= b) return `${y}-${pad(b)}`;
+      if (a > b && (m >= a || m <= b)) return m >= a ? `${y + 1}-${pad(b)}` : `${y}-${pad(b)}`;
+    }
+    return ym;
+  }
+  function buildPeriod(o) {
+    const start = o.entry, end = `${+o.entry.slice(0, 4) + o.years - 1}-12`;
+    const segs = [];
+    for (let c = start; c <= end && segs.length < 40;) { let e = partEnd(c, PRESETS[o.preset].parts); if (e > end) e = end; segs.push({ label: "", from: c, to: e }); c = ymAdd(e, 1); }
+    if (segs.length) segs[0].label = `${mOf(start)}월 입소`;
+    const events = [];
+    const sy = +start.slice(0, 4), ey = +end.slice(0, 4);
+    for (let y = sy; y <= ey; y++) {
+      if (o.ged) {
+        if (`${y}-04` >= start && `${y}-04` <= end) events.push({ at: `${y}-04`, label: "4월 고졸 검정고시", detail: "" });
+        if (`${y}-08` >= start && `${y}-08` <= end) events.push({ at: `${y}-08`, label: "8월 고졸검정고시", detail: "" });
+      }
+      if (o.csat && `${y}-11` >= start && `${y}-11` <= end) events.push({ at: `${y}-11`, label: `${y + 1}학년도 수능`, detail: "" });
+    }
+    return { startYear: sy, endYear: ey, segments: segs, events };
+  }
 
   // ── 기본 틀 (리뉴젠 일정: 1-3월 / 4-8월 / 9-12월, 4월·8월 고졸 검정고시) ──
   function blank(student, report) {
-    const y = new Date().getFullYear();
-    const segs = [], events = [];
-    [y, y + 1].forEach((yy) => {
-      segs.push({ label: "1-3월", from: `${yy}-01`, to: `${yy}-03` }, { label: "4-8월", from: `${yy}-04`, to: `${yy}-08` }, { label: "9-12월", from: `${yy}-09`, to: `${yy}-12` });
-      events.push({ at: `${yy}-04`, label: "4월 고졸 검정고시", detail: "" }, { at: `${yy}-09`, label: "8월 고졸검정고시", detail: "" });
-    });
-    const now = ymOf(new Date());
-    const cur = segs.find((s) => s.from <= now && now <= s.to);
+    const now = new Date(), y = now.getFullYear();
+    const per = buildPeriod({ entry: `${y}-${pad(now.getMonth() + 1)}`, years: 2, preset: "renewgen", ged: true, csat: false });
     const inp = (student && student.input) || {};
     return {
       title: "진학 계획 · 수시 (학생부교과 일반)", desc: "", note: "",
       tags: [{ tag: "국내입시 (수시)", text: "학생부교과 일반 (검정고시 + 수능최저)" }],
-      startYear: y, endYear: y + 1, ageStart: (student && student.age) || "",
-      current: cur ? { from: cur.from, to: cur.to } : { from: "", to: "" },
+      ...per, ageStart: (student && student.age) || "", curMode: "auto",
       faith: (report && report.faith) || inp.faith || "", life: (report && report.life) || inp.life || "",
-      segments: segs, events, subjects: DEF_SUBJ.slice(), blocks: [],
+      subjects: DEF_SUBJ.slice(), blocks: [],
     };
   }
 
@@ -35,7 +66,10 @@
     const ep = clone(p);
     ep.tags = arr(ep.tags); ep.segments = arr(ep.segments); ep.events = arr(ep.events);
     ep.subjects = arr(ep.subjects).length ? ep.subjects : DEF_SUBJ.slice();
-    ep.current = ep.current || { from: "", to: "" };
+    if (!ep.curMode) {
+      const c = ep.current, k = c ? ep.segments.findIndex((x) => x.from === c.from && x.to === c.to) : -1;
+      ep.curMode = k >= 0 ? String(k) : c && c.from ? "keep" : "none";
+    }
     const n = ep.segments.length;
     ep.stars = Array.from({ length: n }, () => ({ on: false, text: "", level: "focus" }));
     ep.cells = {};
@@ -81,7 +115,13 @@
     p.startYear = +ep.startYear || new Date().getFullYear();
     p.endYear = Math.max(+ep.endYear || p.startYear, p.startYear);
     p.ageStart = ep.ageStart === "" ? "" : +ep.ageStart;
-    if (!p.current || !p.current.from) delete p.current;
+    p.segments = arr(ep.segments).map((x) => ({ ...x, label: (x.label || "").trim() || autoLabel(x) }));
+    const now = `${new Date().getFullYear()}-${pad(new Date().getMonth() + 1)}`;
+    if (ep.curMode === "auto") { const c = p.segments.find((x) => x.from <= now && now <= x.to); if (c) p.current = { from: c.from, to: c.to }; else delete p.current; }
+    else if (/^\d+$/.test(ep.curMode || "") && p.segments[+ep.curMode]) { const c = p.segments[+ep.curMode]; p.current = { from: c.from, to: c.to }; }
+    else if (ep.curMode !== "keep") delete p.current;
+    if (p.current && !p.current.from) delete p.current;
+    delete p.curMode;
     p.tags = arr(ep.tags).filter((t) => t.tag || t.text);
     delete p.cells; delete p.stars;
     return p;
@@ -112,6 +152,21 @@
     }
     const schedule = () => { E.dirty = true; clearTimeout(timer); timer = setTimeout(preview, 120); };
 
+    function monthOpts(val, min) {
+      const ep = curEp(); if (!ep) return "";
+      const sy = +ep.startYear || new Date().getFullYear(), ey = Math.max(+ep.endYear || sy, sy);
+      let list = ymRange(`${sy}-01`, `${ey}-12`);
+      if (min) list = list.filter((v) => v >= min);
+      if (val && !list.includes(val)) list = [val, ...list];
+      return `${val ? "" : '<option value="">시기 선택</option>'}${list.map((v) => `<option value="${v}" ${v === val ? "selected" : ""}>${ymLabel(v)}</option>`).join("")}`;
+    }
+    function chain(ep) {
+      for (let i = 1; i < ep.segments.length; i++) {
+        const prev = ep.segments[i - 1];
+        if (prev.to) ep.segments[i].from = ymAdd(prev.to, 1);
+        if (ep.segments[i].to && ep.segments[i].to < ep.segments[i].from) ep.segments[i].to = ep.segments[i].from;
+      }
+    }
     function input(path, val, attrs = "") { return `<input class="i sm" data-p="${path}" value="${esc(val ?? "")}" ${attrs}>`; }
     function lvSel(path, val) { return `<select class="i sm" data-p="${path}">${LEVELS.map(([k, l]) => `<option value="${k}" ${k === val ? "selected" : ""}>${l}</option>`).join("")}</select>`; }
     const x = (act, i) => `<button type="button" class="ib" data-act="${act}" data-i="${i}" aria-label="빼기">✕</button>`;
@@ -127,15 +182,27 @@
         body = `
         <div id="rmpv" class="rmpv"></div>
         <div class="edg">
+          <fieldset class="wide quick"><legend>기간 빠른 설정 <small>고르고 '이대로 만들기'를 누르면 구간·검정고시·수능 표시가 한 번에 만들어집니다</small></legend>
+            <div class="qgrid">
+              <div><label class="f">입소 시기</label><div class="row2"><select class="i sm" id="q_y">${Array.from({ length: 8 }, (_, k) => new Date().getFullYear() - 3 + k).map((y) => `<option ${y === +(ep.segments[0] ? ep.segments[0].from : "").slice(0, 4) || (!ep.segments[0] && y === new Date().getFullYear()) ? "selected" : ""}>${y}</option>`).join("")}</select><select class="i sm" id="q_m">${Array.from({ length: 12 }, (_, k) => k + 1).map((m) => `<option value="${m}" ${ep.segments[0] && mOf(ep.segments[0].from) === m ? "selected" : ""}>${m}월</option>`).join("")}</select></div></div>
+              <div><label class="f">기간</label><select class="i sm" id="q_n">${[1, 2, 3, 4].map((n) => `<option value="${n}" ${n === Math.max(1, (+ep.endYear || 0) - (+ep.startYear || 0) + 1) ? "selected" : ""}>${n}년</option>`).join("")}</select></div>
+              <div><label class="f">입소 때 나이</label><input class="i sm" id="q_age" type="number" min="5" max="40" value="${esc(ep.ageStart ?? "")}"></div>
+              <div><label class="f">나누는 방식</label><select class="i sm" id="q_p">${Object.entries(PRESETS).map(([k, v]) => `<option value="${k}">${v.name}</option>`).join("")}</select></div>
+            </div>
+            <div class="bar" style="margin-top:10px"><label class="ck"><input type="checkbox" id="q_ged" checked> 4월·8월 고졸 검정고시 표시</label><label class="ck"><input type="checkbox" id="q_csat"> 11월 수능 표시</label><span style="flex:1"></span><button type="button" class="btn pri sm" data-act="quick">이대로 만들기</button></div>
+          </fieldset>
           <fieldset><legend>기본</legend>
             <label class="f">계획 이름</label>${input("title", ep.title)}
             <label class="f">설명 <small>로드맵 위에 나오는 한두 문장</small></label><textarea class="i sm" rows="2" data-p="desc">${esc(ep.desc || "")}</textarea>
+            <label class="f">오른쪽 위 메모</label>${input("note", ep.note, 'placeholder="* 학과 미정"')}
+          </fieldset>
+          <fieldset><legend>연도·나이·현재 시기</legend>
             <div class="grid3"><div><label class="f">시작 연도</label>${input("startYear", ep.startYear, 'type="number" min="2000" max="2100"')}</div>
             <div><label class="f">끝 연도</label>${input("endYear", ep.endYear, 'type="number" min="2000" max="2100"')}</div>
             <div><label class="f">시작 연도 나이</label>${input("ageStart", ep.ageStart, 'type="number" min="5" max="40"')}</div></div>
-            <div class="grid3"><div><label class="f">현재 시기 시작</label>${input("current.from", ep.current.from, 'type="month"')}</div>
-            <div><label class="f">현재 시기 끝</label>${input("current.to", ep.current.to, 'type="month"')}</div>
-            <div><label class="f">오른쪽 위 메모</label>${input("note", ep.note, 'placeholder="* 학과 미정"')}</div></div>
+            <p class="hint">${ep.ageStart !== "" && ep.startYear ? Array.from({ length: Math.max(1, +ep.endYear - +ep.startYear + 2) }, (_, k) => `${+ep.startYear + k}년 ${+ep.ageStart + k}세`).join(" → ") : "나이를 넣으면 연도별 나이가 막대 위에 표시됩니다."}</p>
+            <label class="f">현재 시기 <small>빨간 막대</small></label>
+            <select class="i sm" data-p="curMode"><option value="auto" ${ep.curMode === "auto" ? "selected" : ""}>오늘 날짜 기준 자동</option>${ep.segments.map((x, i) => `<option value="${i}" ${ep.curMode === String(i) ? "selected" : ""}>${i + 1}번 구간: ${esc(x.label || autoLabel(x))} (${ymLabel(x.from)}~)</option>`).join("")}<option value="none" ${ep.curMode === "none" ? "selected" : ""}>표시 안 함</option>${ep.curMode === "keep" ? `<option value="keep" selected>지금 값 유지</option>` : ""}</select>
           </fieldset>
           <fieldset><legend>진학 목표 태그</legend>
             ${ep.tags.map((t, i) => `<div class="row2">${input(`tags.${i}.tag`, t.tag, 'placeholder="국내입시 (수시)"')}${input(`tags.${i}.text`, t.text, 'placeholder="학생부교과 일반 (검정고시 + 수능최저)"')}${x("deltag", i)}</div>`).join("")}
@@ -145,13 +212,13 @@
             <label class="f">신앙/선교</label>${input("faith", ep.faith)}
             <label class="f">생활</label>${input("life", ep.life)}
           </fieldset>
-          <fieldset><legend>구간 <small>막대 위에 나오는 학습 시기</small></legend>
-            ${ep.segments.map((s, i) => `<div class="row3"><span class="no">${i + 1}</span>${input(`segments.${i}.label`, s.label, 'placeholder="4-8월"')}${input(`segments.${i}.from`, s.from, 'type="month"')}<span>~</span>${input(`segments.${i}.to`, s.to, 'type="month"')}<button type="button" class="ib" data-act="up" data-i="${i}" aria-label="위로">↑</button><button type="button" class="ib" data-act="down" data-i="${i}" aria-label="아래로">↓</button>${x("delseg", i)}</div>`).join("")}
-            <button type="button" class="btn sm" data-act="addseg">+ 구간</button>
+          <fieldset><legend>구간 <small>끝나는 달만 고르면 다음 구간이 이어집니다</small></legend>
+            ${ep.segments.map((sg, i) => `<div class="row3"><span class="no">${i + 1}</span>${input(`segments.${i}.label`, sg.label, `placeholder="${esc(autoLabel(sg) || "이름")}"`)}<span class="from">${i === 0 ? `<select class="i sm" data-p="segments.0.from">${monthOpts(sg.from)}</select>` : esc(ymLabel(sg.from))}부터</span><select class="i sm" data-p="segments.${i}.to">${monthOpts(sg.to, sg.from)}</select><span>까지</span><button type="button" class="ib" data-act="delseg" data-i="${i}" aria-label="빼기">✕</button></div>`).join("")}
+            <button type="button" class="btn sm" data-act="addseg">+ 다음 구간</button>
           </fieldset>
           <fieldset><legend>시험·이정표 <small>검은 박스 + 빨간 응시 과목</small></legend>
-            ${ep.events.map((e, i) => `<div class="row3">${input(`events.${i}.at`, e.at, 'type="month"')}${input(`events.${i}.label`, e.label, 'placeholder="4월 고졸 검정고시"')}${input(`events.${i}.detail`, e.detail, 'placeholder="국어 사회 한국사 도덕"')}${x("delev", i)}</div>`).join("")}
-            <button type="button" class="btn sm" data-act="addev">+ 시험·이정표</button>
+            ${ep.events.map((e, i) => `<div class="row3"><select class="i sm" data-p="events.${i}.at">${monthOpts(e.at)}</select>${input(`events.${i}.label`, e.label, 'placeholder="4월 고졸 검정고시"')}${input(`events.${i}.detail`, e.detail, 'placeholder="응시 과목"')}${x("delev", i)}</div>`).join("")}
+            <div class="bar"><button type="button" class="btn sm" data-act="addev" data-k="ged4">+ 4월 검정고시</button><button type="button" class="btn sm" data-act="addev" data-k="ged8">+ 8월 검정고시</button><button type="button" class="btn sm" data-act="addev" data-k="csat">+ 수능</button><button type="button" class="btn sm" data-act="addev" data-k="">+ 직접 입력</button></div>
           </fieldset>
           <fieldset class="wide"><legend>과목별 학습 <small>칸마다 수업을 쓰고 색을 고르세요. “앞 칸과 이어서”를 체크하면 긴 막대 하나로 그려집니다</small></legend>
             <label class="f">과목 <small>쉼표로 구분</small></label><input class="i sm" id="subj" value="${esc(ep.subjects.join(", "))}">
@@ -204,6 +271,8 @@
         E.dirty = true; render(); return;
       }
       setPath(curEp(), p, t.value);
+      if (/^segments\.\d+\.(to|from)$/.test(p)) { chain(curEp()); E.dirty = true; render(); return; }
+      if (/^(startYear|endYear|ageStart|curMode)$/.test(p) && t.tagName === "SELECT") { E.dirty = true; render(); return; }
       if (/^(title)$/.test(p)) { const b = el.querySelector(`.tab[data-i="${E.i}"]`); if (b) b.textContent = t.value || `계획 ${E.i + 1}`; }
       if (/^segments\.\d+\.label$/.test(p)) { /* 표 머리 갱신은 다시 그릴 때 */ }
       schedule();
@@ -220,11 +289,12 @@
       } else if (t.id === "from" && t.value !== "") {
         const o = E.others[+t.value];
         const ep = toEdit(o.plan);
-        ep.ageStart = student.age || ep.ageStart;
+        ep.curMode = "auto";
+        if (student.age) ep.ageStart = +student.age - (new Date().getFullYear() - +ep.startYear);
         if (report) { ep.faith = report.faith || ep.faith; ep.life = report.life || ep.life; }
         else { ep.faith = (student.input && student.input.faith) || ""; ep.life = (student.input && student.input.life) || ""; }
         E.eps.push(ep); E.i = E.eps.length - 1; E.dirty = true; E.note = `${o.label}을(를) 복사했습니다. 이 학생에 맞게 고친 뒤 저장하세요.`; E.err = false; render();
-      } else if (/^segments\.\d+\.label$/.test(t.dataset.p || "")) render();
+      } else if (/^(segments\.\d+\.label|startYear|endYear|ageStart)$/.test(t.dataset.p || "")) render();
     };
     el.onclick = async (e) => {
       const b = e.target.closest("[data-act]");
@@ -234,10 +304,40 @@
       if (a === "tab") { E.i = i; E.note = ""; render(); }
       else if (a === "addtag") reshape((ep) => ep.tags.push({ tag: "", text: "" }));
       else if (a === "deltag") reshape((ep) => ep.tags.splice(i, 1));
-      else if (a === "addev") reshape((ep) => ep.events.push({ at: "", label: "", detail: "" }));
+      else if (a === "addev") reshape((ep) => {
+        const k = b.dataset.k, y = (() => { const now = new Date().getFullYear(); return now >= +ep.startYear && now <= +ep.endYear ? now : +ep.startYear; })();
+        if (k === "ged4") ep.events.push({ at: `${y}-04`, label: "4월 고졸 검정고시", detail: "" });
+        else if (k === "ged8") ep.events.push({ at: `${y}-08`, label: "8월 고졸검정고시", detail: "" });
+        else if (k === "csat") ep.events.push({ at: `${y}-11`, label: `${y + 1}학년도 수능`, detail: "" });
+        else ep.events.push({ at: "", label: "", detail: "" });
+        ep.events.sort((p1, p2) => (p1.at || "9999").localeCompare(p2.at || "9999"));
+      });
       else if (a === "delev") reshape((ep) => ep.events.splice(i, 1));
-      else if (a === "addseg") reshape((ep) => { ep.segments.push({ label: "", from: "", to: "" }); ep.stars.push({ on: false, text: "", level: "focus", join: false }); ep.subjects.forEach((s) => ep.cells[s].push({ text: "", level: "a", join: false })); });
-      else if (a === "delseg") reshape((ep) => { ep.segments.splice(i, 1); ep.stars.splice(i, 1); ep.subjects.forEach((s) => ep.cells[s].splice(i, 1)); });
+      else if (a === "addseg") reshape((ep) => {
+        const last = ep.segments[ep.segments.length - 1];
+        const from = last && last.to ? ymAdd(last.to, 1) : `${ep.startYear || new Date().getFullYear()}-01`;
+        const to = partEnd(from, PRESETS.renewgen.parts);
+        ep.segments.push({ label: "", from, to });
+        if (+to.slice(0, 4) > +ep.endYear) ep.endYear = +to.slice(0, 4);
+        ep.stars.push({ on: false, text: "", level: "focus", join: false }); ep.subjects.forEach((s) => ep.cells[s].push({ text: "", level: "a", join: false }));
+      });
+      else if (a === "quick") {
+        const ep = curEp();
+        const has = ep.subjects.some((sub) => ep.cells[sub].some((c) => c.text.trim())) || ep.stars.some((x) => x.on);
+        if (has && !b.dataset.sure) { b.dataset.sure = "1"; b.textContent = "과목 칸이 비워집니다. 한 번 더 누르면 적용"; return; }
+        const v = (id) => el.querySelector("#" + id);
+        const per = buildPeriod({ entry: `${v("q_y").value}-${pad(v("q_m").value)}`, years: +v("q_n").value, preset: v("q_p").value, ged: v("q_ged").checked, csat: v("q_csat").checked });
+        reshape((ep2) => {
+          Object.assign(ep2, per);
+          ep2.ageStart = v("q_age").value === "" ? "" : +v("q_age").value;
+          ep2.curMode = "auto";
+          const n = ep2.segments.length;
+          ep2.stars = Array.from({ length: n }, () => ({ on: false, text: "", level: "focus", join: false }));
+          ep2.subjects.forEach((sub) => (ep2.cells[sub] = Array.from({ length: n }, () => ({ text: "", level: "a", join: false }))));
+        });
+        E.note = "기간을 만들었습니다. 이제 아래 '과목별 학습' 칸을 채우세요."; E.err = false; render();
+      }
+      else if (a === "delseg") reshape((ep) => { ep.segments.splice(i, 1); ep.stars.splice(i, 1); ep.subjects.forEach((s) => ep.cells[s].splice(i, 1)); chain(ep); });
       else if (a === "up" || a === "down") {
         const j = a === "up" ? i - 1 : i + 1;
         if (j < 0 || j >= n()) return;
