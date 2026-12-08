@@ -74,3 +74,29 @@
 .rm-legend i{display:inline-block;width:16px;height:12px;border-radius:4px;margin-right:5px;vertical-align:-1px}
 .rm-hint{font-size:13px;color:var(--mute);margin:8px 0 0}
 @media(max-width:600px){.hero{padding:20px}.hero .meta{text-align:left}.rp h2{font-size:20px}}
+
+/* ── 인쇄·PDF: 화면 색 그대로, 로드맵은 한 장 폭에 맞춤 ── */
+@page { size: A4; margin: 12mm 10mm; }
+@media print {
+  *, *::before, *::after { -webkit-print-color-adjust: exact !important; print-color-adjust: exact !important; }
+  html, body { background: #fff !important; }
+  .main { padding: 0 !important; }
+  .wrap { max-width: none !important; }
+  .rp { gap: 18px; }
+  .rp h2 { font-size: 18px; margin-bottom: 8px; break-after: avoid; page-break-after: avoid; }
+  .rp h3 { break-after: avoid; page-break-after: avoid; }
+  .hero { padding: 18px 22px; }
+  .hero h1 { font-size: 36px; }
+  .box, .tr, .act, .fig, .tw table tr, .legend { break-inside: avoid; page-break-inside: avoid; }
+  .rm { overflow: visible; padding: 12px 10px 14px; break-inside: avoid; page-break-inside: avoid; }
+  .rm-in { min-width: 900px; width: 900px; zoom: 0.76; }
+  .rm-hint { display: none; }
+  .tw { overflow: visible; }
+  .tw table { font-size: 12.5px; }
+  .tw th, .tw td { padding: 6px 8px; }
+  .fig { height: 280px; }
+  .acts { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+  .act ul, .box ul { font-size: 14px; }
+  .foot { break-before: avoid; page-break-before: avoid; margin-top: 0; }
+  .sec:has(.rm) { break-before: page; page-break-before: always; }
+}
