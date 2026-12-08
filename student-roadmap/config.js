@@ -1,5 +1,6 @@
-// 리뉴젠 Supabase 연결 정보 (공개용 publishable 키라 저장소에 두어도 됩니다)
+// 학생 로드맵 전용 Supabase 프로젝트 (student-roadmap, 서울) 연결 정보
+// publishable 키는 브라우저에 공개해도 되는 키입니다 (데이터는 RLS로 보호)
 window.SR_CONFIG = {
-  url: "https://vpylrktkscyogwzqtswv.supabase.co",
-  key: "sb_publishable_UYbHPBHuA5JxJBk_nygLHQ_G4Tn--_7",
+  url: "https://lsyumarmsbsgshhyfhrb.supabase.co",
+  key: "sb_publishable_CSmCdhtg31r9ySICPbbvjw_a-iCurUp",
 };
