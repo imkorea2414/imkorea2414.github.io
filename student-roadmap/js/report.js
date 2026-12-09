@@ -56,16 +56,22 @@
       const ex = segs.some((g) => g.to === e.at) ? a + 1 : segs.some((g) => g.from === e.at) ? a : a + 0.5;
       return { e, x: pos(ex) };
     }).filter(Boolean).sort((u, v) => u.x - v.x);
-    const rows = [];
-    let maxRow = 0;
+    // 각 박스의 높이(설명 줄 수 포함)를 어림해서, 가로로 가까운 박스와 세로로 겹치지 않게 쌓는다
+    const placed = [];
+    let bottom = 0;
+    const TOP = 132;
     evs.forEach((it) => {
-      let r = 0;
-      while ((rows[r] || []).some((x) => Math.abs(x - it.x) < 12.5) || (r === 0 && yearX.some((y) => Math.abs(y - it.x) < 10.5))) r++;
-      (rows[r] = rows[r] || []).push(it.x);
-      maxRow = Math.max(maxRow, r);
       const e = it.e;
-      tl += `<div class="rm-ev" style="left:${it.x}%;top:${132 + r * 64}px"><span class="bx">${esc(e.label).replace(" ", "<br>")}</span>${e.detail ? `<div class="dt">${esc(e.detail)}</div>` : ""}</div>`;
+      const lines = e.detail ? Math.ceil(String(e.detail).length / 7) : 0;
+      const h = 46 + (lines ? 8 + lines * 21 : 0) + 8;
+      let top = TOP;
+      const hit = (t) => placed.some((q) => Math.abs(q.x - it.x) < 13 && t < q.top + q.h && q.top < t + h) || (t < TOP + 64 && yearX.some((y) => Math.abs(y - it.x) < 10.5));
+      while (hit(top)) top += 8;
+      placed.push({ x: it.x, top, h });
+      bottom = Math.max(bottom, top + h);
+      tl += `<div class="rm-ev" style="left:${it.x}%;top:${top}px"><span class="bx">${esc(e.label).replace(" ", "<br>")}</span>${e.detail ? `<div class="dt">${esc(e.detail)}</div>` : ""}</div>`;
     });
+    const tlH = Math.max(250, bottom + 16);
 
     let blocks = "";
     const H = subs.length * ROW - GAP;
@@ -86,10 +92,9 @@
     const legend = Object.entries(LV).map(([k, v]) => `<span><i class="lv-${k}"></i>${v}</span>`).join("");
 
     return `<div class="rm"><div class="rm-in">
-      ${p.note ? `<div class="rm-note">${esc(p.note)}</div>` : ""}
-      <div class="rm-head"><div class="rm-name">${esc(name)}${age ? `(${esc(age)})` : ""}</div><div class="rm-tags">${tags}</div></div>
+      <div class="rm-head"><div class="rm-name">${esc(name)}${age ? `(${esc(age)})` : ""}</div><div class="rm-tags">${tags}</div>${p.note ? `<div class="rm-note">${esc(p.note)}</div>` : ""}</div>
       <div class="rm-body">
-        <div class="rm-tl" style="height:${250 + maxRow * 64}px">${tl}</div>
+        <div class="rm-tl" style="height:${tlH}px">${tl}</div>
         <div class="rm-lab"><span>신앙/선교</span></div><div class="rm-txt">${esc(p.faith || "-")}</div>
         <div class="rm-lab"><span>생활</span></div><div class="rm-txt">${esc(p.life || "-")}</div>
         <div class="rm-lab"><span>학습</span></div><div></div>
