@@ -52,7 +52,7 @@
       }
       if (o.csat && `${y}-11` >= start && `${y}-11` <= end) events.push({ at: `${y}-11`, label: `${y + 1}학년도 수능`, detail: "" });
     }
-    return { startYear: sy, startMonth: mOf(start) >= 7 ? Math.max(1, mOf(start) - 1) : 1, endYear: ey, segments: segs, events };
+    return { startYear: sy, startMonth: 0, endYear: ey, segments: segs, events };
   }
 
   // ── 기본 틀 (리뉴젠 일정: 1-3월 / 4-8월 / 9-12월, 4월·8월 고졸 검정고시) ──
@@ -122,7 +122,7 @@
     p.blocks = blocks;
     p.startYear = +ep.startYear || new Date().getFullYear();
     p.endYear = Math.max(+ep.endYear || p.startYear, p.startYear);
-    p.startMonth = Math.min(12, Math.max(1, +ep.startMonth || 1));
+    if (+ep.startMonth) p.startMonth = Math.min(12, Math.max(1, +ep.startMonth)); else delete p.startMonth;
     p.ageStart = ep.ageStart === "" ? "" : +ep.ageStart;
     p.segments = arr(ep.segments).map((x) => ({ ...x, label: (x.label || "").trim() || autoLabel(x) }));
     const now = `${new Date().getFullYear()}-${pad(new Date().getMonth() + 1)}`;
@@ -209,8 +209,8 @@
             <div class="grid3"><div><label class="f">시작 연도</label>${input("startYear", ep.startYear, 'type="number" min="2000" max="2100"')}</div>
             <div><label class="f">끝 연도</label>${input("endYear", ep.endYear, 'type="number" min="2000" max="2100"')}</div>
             <div><label class="f">시작 연도 나이</label>${input("ageStart", ep.ageStart, 'type="number" min="5" max="40"')}</div></div>
-            <label class="f">막대 시작 달 <small>연도 중간에 입소하면 그 달부터 그려 빈칸을 줄입니다</small></label>
-            <select class="i sm" data-p="startMonth">${Array.from({ length: 12 }, (_, k) => k + 1).map((m) => `<option value="${m}" ${m === (+ep.startMonth || 1) ? "selected" : ""}>${m}월부터</option>`).join("")}</select>
+            <label class="f">막대 시작 달 <small>보통은 '자동'으로 두세요. 첫 구간이 시작하는 달부터 그려서 칸 너비가 기간에 맞습니다</small></label>
+            <select class="i sm" data-p="startMonth"><option value="0" ${!+ep.startMonth ? "selected" : ""}>자동 (첫 구간부터)</option>${Array.from({ length: 12 }, (_, k) => k + 1).map((m) => `<option value="${m}" ${m === +ep.startMonth ? "selected" : ""}>${m}월부터</option>`).join("")}</select>
             <p class="hint">${ep.ageStart !== "" && ep.startYear ? Array.from({ length: Math.max(1, +ep.endYear - +ep.startYear + 2) }, (_, k) => `${+ep.startYear + k}년 ${+ep.ageStart + k}세`).join(" → ") : "나이를 넣으면 연도별 나이가 막대 위에 표시됩니다."}</p>
             <label class="f">현재 시기 <small>빨간 막대</small></label>
             <select class="i sm" data-p="curMode"><option value="auto" ${ep.curMode === "auto" ? "selected" : ""}>오늘 날짜 기준 자동</option>${ep.segments.map((x, i) => `<option value="${i}" ${ep.curMode === String(i) ? "selected" : ""}>${i + 1}번 구간: ${esc(x.label || autoLabel(x))} (${ymLabel(x.from)}~)</option>`).join("")}<option value="none" ${ep.curMode === "none" ? "selected" : ""}>표시 안 함</option>${ep.curMode === "keep" ? `<option value="keep" selected>지금 값 유지</option>` : ""}</select>

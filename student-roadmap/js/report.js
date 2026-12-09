@@ -19,7 +19,11 @@
   function roadmap(p, name, age) {
     const sy = +p.startYear || new Date().getFullYear();
     const ey = Math.max(+p.endYear || sy + 1, sy);
-    const sm = Math.min(12, Math.max(1, +p.startMonth || 1)); // 타임라인 시작 달 (예: 11월 입소면 11)
+    // 타임라인 시작 달 (예: 11월 입소면 11). 따로 정하지 않았으면 첫 구간이 시작하는 달부터 그려서
+    // 칸 너비가 실제 기간(달 수)과 맞게 한다.
+    const firstFrom = arr(p.segments).map((g) => ym(g.from)).filter(Boolean).sort((u, v) => u.y - v.y || u.m - v.m)[0];
+    const autoSm = firstFrom && firstFrom.y === sy ? firstFrom.m : 1;
+    const sm = Math.min(12, Math.max(1, +p.startMonth || autoSm));
     const M = (ey - sy + 1) * 12 - (sm - 1);
     const idx = (s) => { const v = ym(s); return v ? (v.y - sy) * 12 + (v.m - 1) - (sm - 1) : null; };
     const pos = (i) => Math.max(0, Math.min(100, (i / M) * 100));
