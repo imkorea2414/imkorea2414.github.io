@@ -152,3 +152,6 @@ select.i.sm{padding:6px 6px}
 @media(max-width:700px){.exg{grid-template-columns:1fr 1fr}}
 .exf .ck{white-space:normal;align-items:flex-start}
 .exg2{margin-top:2px}
+.mpk{display:flex;gap:3px;margin-bottom:3px}
+.mpk .i{min-width:0 !important;padding:5px 2px;font-size:13px}
+.sct.mock td:first-child{min-width:210px}

@@ -7,7 +7,7 @@
   const DEFS = [
     { key: "gedm", title: "중졸 검정고시", rtitle: "중졸 검정고시 점수표", info: 2, cols: ["구분", "일자", "국어", "수학", "영어", "사회", "과학", "선택"], ph: ["4월 실전 (중졸)", "26.04.04", "80"], avg: true, best: true, optional: true },
     { key: "ged", title: "고졸 검정고시", rtitle: "고졸 검정고시 점수표", info: 2, cols: ["구분", "일자", "국어", "수학", "영어", "사회", "과학", "도덕", "한국사"], ph: ["4월 실전 (고졸)", "26.04.04", "84"], avg: true, best: true },
-    { key: "mock", title: "모의고사 (전국연합 학력평가)", rtitle: "전국연합 학력평가", info: 2, cols: ["구분", "일자", "국어", "수학", "영어", "사회", "과학", "한국사"], ph: ["9월 모의고사 (고2)", "2026.09", "26 (7등급)"], avg: false },
+    { key: "mock", title: "모의고사 (전국연합 학력평가)", rtitle: "전국연합 학력평가", info: 2, cols: ["구분", "일자", "국어", "수학", "영어", "사회", "과학", "한국사"], ph: ["직접 써도 됩니다", "2026.12.03", "26 (7등급)"], avg: false },
     { key: "monthly", title: "월말평가", rtitle: "월말평가", info: 1, cols: ["회차", "국어", "수학", "영어", "사회", "과학", "도덕"], ph: ["5월", "고A 49.5"], avg: true, trend: true },
   ];
   const num = (v) => { const m = /-?\d+(?:\.\d+)?/.exec(String(v || "").replace(/\(.*?\)/g, "")); return m ? +m[0] : null; };
@@ -54,7 +54,7 @@
       if (!t) return;
       const rows = arr(t.rows).filter((r) => r.some((v) => String(v).trim()));
       if (!rows.length) return;
-      const cols = t.cols.slice();
+      const cols = t.cols.map((c, i) => (d.key === "mock" && i < 2 && /^(구분|일자)$/.test(c) ? ["시험", "푼 날짜"][i] : c));
       let outRows = rows.map((r) => cols.map((_, i) => (String(r[i] ?? "").trim() || "-")));
       if (d.avg) {
         cols.push("평균");
@@ -93,16 +93,33 @@
     return r;
   }
 
+  // ── 모의고사 표: 구분 칸에 시험 연도·월·학년 고르기 (고르면 "2026년 고1 6월 학평"처럼 채움) ──
+  const MOCK_LAB = ["시험 (연도·월·학년)", "푼 날짜"];
+  function parseExam(t) {
+    t = String(t || "");
+    const y4 = /(20\d{2})/.exec(t), y2 = /(?:^|\D)(\d{2})년/.exec(t);
+    const m = /(\d{1,2})월/.exec(t), g = /고\s*([123])/.exec(t);
+    return { y: y4 ? +y4[1] : y2 ? 2000 + +y2[1] : "", m: m ? +m[1] : "", g: g ? +g[1] : "" };
+  }
+  const examText = (o) => [o.y ? `${o.y}년` : "", o.g ? `고${o.g}` : "", o.m ? `${o.m}월` : ""].filter(Boolean).join(" ") + (o.y || o.m ? " 학평" : "");
+  function mockPick(ri, val) {
+    const o = parseExam(val), ny = new Date().getFullYear();
+    const sel = (k, list, cur, lab, ph) => `<select class="i sm" data-mk="${ri}.${k}" aria-label="${ph}"><option value="">${ph}</option>${list.map((v) => `<option value="${v}" ${v === cur ? "selected" : ""}>${lab(v)}</option>`).join("")}</select>`;
+    return `<div class="mpk">${sel("y", Array.from({ length: ny + 2 - 2010 }, (_, k) => ny + 1 - k), o.y, (v) => v + "년", "연도")}${sel("m", [3, 4, 5, 6, 7, 9, 10, 11, 12, 1, 2, 8], o.m, (v) => v + "월", "월")}${sel("g", [1, 2, 3], o.g, (v) => "고" + v, "학년")}</div>`;
+  }
+
   // ── 편집 UI ──
   const rowsHave = (t) => !!t && arr(t.rows).some((r) => r.some((v) => String(v).trim()));
   function html(sc) {
     const add = DEFS.filter((d) => d.optional && !sc["_show_" + d.key] && !rowsHave(sc[d.key])).map((d) => `<button type="button" class="btn sm" data-sa="show" data-k="${d.key}">+ ${esc(d.title)} 칸 추가</button>`).join("");
     return (add ? `<div class="bar">${add}</div>` : "") + DEFS.filter((d) => !d.optional || sc["_show_" + d.key] || rowsHave(sc[d.key])).map((d) => {
       const t = sc[d.key] || (sc[d.key] = empty(d));
-      const head = t.cols.map((c, i) => `<th>${i < d.info ? esc(c) : `<div class="sch"><input class="i sm" data-sch="${d.key}.${i}" value="${esc(c)}" aria-label="과목 이름"><button type="button" class="ib" data-sa="delcol" data-k="${d.key}" data-i="${i}" aria-label="과목 빼기">✕</button></div>`}</th>`).join("");
-      const rows = t.rows.map((r, ri) => `<tr>${t.cols.map((_, ci) => `<td><input class="i sm" data-sc="${d.key}.${ri}.${ci}" value="${esc(r[ci] ?? "")}" placeholder="${esc(ri === 0 ? (d.ph[ci] ?? d.ph[d.ph.length - 1]) : "")}"></td>`).join("")}<td><button type="button" class="ib" data-sa="delrow" data-k="${d.key}" data-i="${ri}" aria-label="줄 빼기">✕</button></td></tr>`).join("");
+      if (!t.rows.length) t.rows.push(t.cols.map(() => "")); // 입력할 줄이 하나도 없으면 빈 줄 하나
+      const isMock = d.key === "mock";
+      const head = t.cols.map((c, i) => `<th>${i < d.info ? esc(isMock && MOCK_LAB[i] && /^(구분|일자)$/.test(c) ? MOCK_LAB[i] : c) : `<div class="sch"><input class="i sm" data-sch="${d.key}.${i}" value="${esc(c)}" aria-label="과목 이름"><button type="button" class="ib" data-sa="delcol" data-k="${d.key}" data-i="${i}" aria-label="과목 빼기">✕</button></div>`}</th>`).join("");
+      const rows = t.rows.map((r, ri) => `<tr>${t.cols.map((_, ci) => `<td>${isMock && ci === 0 ? mockPick(ri, r[0]) : ""}<input class="i sm" data-sc="${d.key}.${ri}.${ci}" value="${esc(r[ci] ?? "")}" placeholder="${esc(ri === 0 ? (d.ph[ci] ?? d.ph[d.ph.length - 1]) : "")}"></td>`).join("")}<td><button type="button" class="ib" data-sa="delrow" data-k="${d.key}" data-i="${ri}" aria-label="줄 빼기">✕</button></td></tr>`).join("");
       return `<fieldset class="scf"><legend>${esc(d.title)}</legend>
-        <div class="tw"><table class="sct"><thead><tr>${head}<th></th></tr></thead><tbody>${rows}</tbody></table></div>
+        <div class="tw"><table class="sct${isMock ? " mock" : ""}"><thead><tr>${head}<th></th></tr></thead><tbody>${rows}</tbody></table></div>
         <div class="bar"><button type="button" class="btn sm" data-sa="addrow" data-k="${d.key}">+ 줄 추가</button><button type="button" class="btn sm" data-sa="addcol" data-k="${d.key}">+ 과목 추가</button>
         <span class="note" style="margin-top:8px">${d.avg ? "평균은 자동으로 계산됩니다." : "점수와 등급을 함께 적어도 됩니다. 예: 26 (7등급)"}</span></div>
         <label class="f" style="font-size:13px">표 아래 메모</label><input class="i sm" data-scn="${d.key}" value="${esc(t.note || "")}" placeholder="예: 7월 수학은 고1 6월 문제입니다.">
@@ -116,6 +133,18 @@
       if (t.dataset.sc) { const [k, r, c] = t.dataset.sc.split("."); sc[k].rows[+r][+c] = t.value; }
       else if (t.dataset.sch) { const [k, i] = t.dataset.sch.split("."); sc[k].cols[+i] = t.value; }
       else if (t.dataset.scn) sc[t.dataset.scn].note = t.value;
+    };
+    box.onchange = (e) => {
+      const t = e.target;
+      if (!t.dataset.mk) return;
+      const [ri, k] = t.dataset.mk.split("."), row = sc.mock.rows[+ri];
+      const o = parseExam(row[0]);
+      o[k] = t.value === "" ? "" : +t.value;
+      // 연도·월·학년 말고 다른 말(예: "수능", "고1 문제")이 있으면 지우지 않고 그대로 둔다
+      const rest = String(row[0] || "").replace(/20\d{2}년?|\d{2}년|\d{1,2}월|고\s*[123]|학평/g, "").replace(/\s+/g, " ").trim();
+      const base = /수능|모의|평가/.test(rest) ? examText(o).replace(/ 학평$/, "") : examText(o);
+      row[0] = (base + (rest ? " " + rest : "")).trim();
+      const inp = box.querySelector(`[data-sc="mock.${ri}.0"]`); if (inp) inp.value = row[0];
     };
     box.onclick = (e) => {
       const b = e.target.closest("[data-sa]");
