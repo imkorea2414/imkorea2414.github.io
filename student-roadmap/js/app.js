@@ -248,7 +248,7 @@
       <div><label class="f" for="age">나이</label><input class="i" id="age" type="number" min="5" max="40" value="${esc(c ? c.age ?? "" : "")}"></div>
       <div><label class="f" for="entered">입소 시기</label><input class="i" id="entered" placeholder="2026년 2월" value="${esc(c ? c.entered ?? "" : "")}"></div></div>
       <label class="f" for="scm">공동체</label>${S.all ? commSel("scm", c ? c.community || "" : "") : `<input class="i" id="scm" readonly value="${esc((c && c.community) || S.me.community || "")}">`}
-      <label class="f" for="drive">구글 드라이브 자료 폴더</label><input class="i" id="drive" type="url" placeholder="https://drive.google.com/drive/folders/... (학생 이름 폴더 주소)" value="${esc(((c && c.input) || {}).drive || "")}">
+      <label class="f" for="sdrive">구글 드라이브 자료 폴더</label><input class="i" id="sdrive" type="url" placeholder="https://drive.google.com/drive/folders/... (학생 이름 폴더 주소)" value="${esc(((c && c.input) || {}).drive || "")}">
       <p class="note" style="margin:4px 0 0">드라이브 '리뉴젠 학생 로드맵 자료' 폴더 안의 이 학생 폴더 주소를 붙여 넣으면 리포트 위에 바로가기 버튼이 생깁니다.</p>
       ${FIELDS.slice(0, 4).map(fieldHTML).join("")}
       <h2 class="fh">성적 기록</h2><div id="scbox"></div>
@@ -273,7 +273,7 @@
     const v = (id) => document.getElementById(id).value.trim();
     // 폼에 없는 값(밤 작업이 넣은 기록 등)은 그대로 두고 폼 칸만 덮어쓴다
     const input = { ...((S.cur && S.cur.input) || {}) }; FIELDS.forEach(([k]) => (input[k] = v(k)));
-    input.drive = safeUrl(v("drive"));
+    input.drive = safeUrl(v("sdrive"));
     return { name: v("name"), age: v("age") ? +v("age") : null, entered: v("entered") || null, community: v("scm") || null, input };
   }
 
