@@ -36,6 +36,7 @@
         }));
         if (!o.title || o.title === o._auto) o.title = autoTitle(o);
         delete o._auto;
+        if (!o.taken) delete o.taken;
         o.key = [o.date, o.grade, o.subject].filter(Boolean).join(" ");
         return o;
       });
@@ -45,8 +46,10 @@
   // input.exams → report.diag (밤 작업이 쓴 요약·보완 방법·단원표는 그대로 가져간다)
   function mergeIntoReport(report, list) {
     const r = report ? clone(report) : {};
-    const exams = arr(list).slice().sort((a, b) => String(b.date || "").localeCompare(String(a.date || ""))).map((x) => ({
-      title: x.title || autoTitle(x), subject: x.subject || "", date: x.date || "", score: x.score || "",
+    // 최근에 푼 시험이 앞 (기출을 나중에 풀었으면 푼 날짜 기준)
+    const when = (x) => String(x.taken || x.date || "");
+    const exams = arr(list).slice().sort((a, b) => when(b).localeCompare(when(a))).map((x) => ({
+      title: x.title || autoTitle(x), subject: x.subject || "", date: x.date || "", ...(x.taken ? { taken: x.taken } : {}), score: x.score || "",
       summary: x.summary || "", items: arr(x.items).filter((it) => it.correct !== true),
       ...(arr(x.units).length ? { units: x.units } : {}), steps: arr(x.steps), ...(x.pending ? { pending: true } : {}),
     }));
@@ -61,7 +64,8 @@
     const errOpts = (cur) => `<option value="">모름 (밤에 자동 분석)</option>${Object.entries(ERR).map(([k, [l]]) => `<option value="${k}" ${k === cur ? "selected" : ""}>${l}</option>`).join("")}`;
     const cards = list.map((x, i) => {
       const d = ymOf(x) || { y: nowY(), m: 3 };
-      const years = Array.from({ length: 5 }, (_, k) => nowY() - 3 + k);
+      // 기출 시험지를 푸는 경우도 있어서 2010년부터 고를 수 있게 한다 (최근 연도가 위)
+      const years = Array.from({ length: nowY() + 2 - 2010 }, (_, k) => nowY() + 1 - k);
       if (!years.includes(d.y)) years.unshift(d.y);
       const auto = autoTitle(x);
       const done = x.summary || arr(x.steps).length || arr(x.items).some((it) => it.fix);
@@ -76,12 +80,13 @@
         <td><button type="button" class="ib" data-xa="delit" data-i="${i}" data-j="${j}" aria-label="문항 빼기">✕</button></td></tr>`).join("");
       return `<fieldset class="scf exf"><legend>${esc(x.title && x.title !== x._auto ? x.title : auto || `시험 ${i + 1}`)}${x.subject ? ` · ${esc(x.subject)}` : ""}</legend>
         <div class="exg">
-          <div><label class="f">시험 시기</label><div class="row2"><select class="i sm" data-x="${i}.y">${opt(years, d.y, (v) => v + "년")}</select><select class="i sm" data-x="${i}.m">${opt(Array.from({ length: 12 }, (_, k) => k + 1), d.m, (v) => v + "월")}</select></div></div>
+          <div><label class="f">시험 연도·월</label><div class="row2"><select class="i sm" data-x="${i}.y">${opt(years, d.y, (v) => v + "년")}</select><select class="i sm" data-x="${i}.m">${opt(Array.from({ length: 12 }, (_, k) => k + 1), d.m, (v) => v + "월")}</select></div></div>
           <div><label class="f">학년</label><select class="i sm" data-x="${i}.grade"><option value="">선택</option>${opt(GRADES, x.grade)}</select></div>
           <div><label class="f">과목</label><input class="i sm" data-x="${i}.subject" list="exsubj" value="${esc(x.subject || "")}" placeholder="수학 (선택과목)"></div>
           <div><label class="f">점수·등급</label><input class="i sm" data-x="${i}.score" value="${esc(x.score || "")}" placeholder="47점 (5등급)"></div>
         </div>
-        <label class="f">시험 이름 <small>비워 두면 '${esc(auto || "연도 월 학년 전국연합학력평가")}'</small></label><input class="i sm" data-x="${i}.title" value="${esc(x.title && x.title !== auto ? x.title : "")}" placeholder="${esc(auto)}">
+        <div class="grid2 exg2"><div><label class="f">시험 이름 <small>비워 두면 자동</small></label><input class="i sm" data-x="${i}.title" value="${esc(x.title && x.title !== auto ? x.title : "")}" placeholder="${esc(auto)}"></div>
+        <div><label class="f">푼 날짜 <small>선택. 지난 기출을 나중에 풀었으면 실제로 푼 날</small></label><input class="i sm" type="date" data-x="${i}.taken" value="${esc(x.taken || "")}"></div></div>
         <label class="f">틀린 문항 번호 <small>쉼표나 띄어쓰기로 여러 개 (비운 문항도 넣으세요)</small></label>
         <div class="row2"><input class="i sm" id="exq${i}" placeholder="7, 9, 14, 21" inputmode="numeric"><button type="button" class="btn sm" style="margin-top:0" data-xa="addnos" data-i="${i}">표에 넣기</button></div>
         ${x.items.length ? `<div class="tw"><table class="sct ext"><thead><tr><th>번호</th><th>고른 답</th><th>정답</th><th>단원</th><th>배점</th><th>틀린 이유</th><th>풀이 메모 (본 그대로)</th><th></th></tr></thead><tbody>${rows}</tbody></table></div>` : ""}

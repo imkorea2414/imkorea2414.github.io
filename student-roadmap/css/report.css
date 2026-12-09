@@ -147,3 +147,4 @@ tr.xrow th,tr.xrow td{border-top:2px solid #b9c6c3}
 .exf{color:var(--teal);font-weight:600;margin-top:4px}
 .erc{display:inline-block;font-size:12px;font-weight:700;color:var(--c);border:1.5px solid var(--c);border-radius:999px;padding:0 8px;white-space:nowrap}
 @media print{.ex{break-inside:avoid}}
+.exdt{font-size:13px;color:var(--mute)}

@@ -151,3 +151,4 @@ select.i.sm{padding:6px 6px}
 .ext td:nth-child(7) .i{min-width:200px}
 @media(max-width:700px){.exg{grid-template-columns:1fr 1fr}}
 .exf .ck{white-space:normal;align-items:flex-start}
+.exg2{margin-top:2px}
