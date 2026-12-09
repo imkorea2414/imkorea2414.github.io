@@ -134,3 +134,8 @@ select.i.sm{padding:6px 6px}
 
 .side .drv{display:block;font-size:14px;color:var(--teal);text-decoration:none;padding:6px 2px}
 .side .drv:hover{text-decoration:underline}
+
+.chip{display:inline-flex;align-items:center;gap:4px;border:1px solid var(--line);background:var(--tint);border-radius:999px;padding:3px 6px 3px 12px;font-size:14px}
+.chip .x{border:0;background:none;cursor:pointer;color:var(--mute);font-size:14px;padding:0 4px}.chip .x:hover{color:var(--red)}
+.ck{display:inline-flex;align-items:center;gap:4px;white-space:nowrap;font-size:14px}
+.side select.i{margin-top:6px}
