@@ -155,6 +155,37 @@
       ${x.goal ? `<div class="sjk">목표</div><p class="sjg">${esc(x.goal)}</p>` : ""}
       ${x.exam ? `<div class="sjk">시험 정보</div><p class="note">${esc(x.exam)}</p>` : ""}</div>`;
   }
+  // ── 모의고사 문항 진단 (전국연합 학력평가 등): report.diag = { summary:[], exams:[{title, subject, score, summary, items:[{no, unit, points, rate, chosen, answer, error, why, fix}], units?, steps:[]}] }
+  // 문제 원문은 싣지 않는다 (단원·배점·틀린 이유만).
+  const ERR = { concept: ["개념 부족", "#d63a2a"], read: ["문제 잘못 읽음", "#e07b1f"], calc: ["계산 실수", "#e2a400"], stuck: ["풀이 막힘", "#8a5cc7"], time: ["시간 부족·미응답", "#2f6fbf"], guess: ["찍어서 맞힘·틀림", "#7a8987"], unknown: ["확인 필요", "#b9c6c3"] };
+  const errOf = (it) => (ERR[it.error] ? it.error : "unknown");
+  const pts = (v) => { const m = /\d+(?:\.\d+)?/.exec(String(v ?? "")); return m ? +m[0] : 0; };
+  function examCard(x) {
+    const items = arr(x.items).slice().sort((a, b) => pts(a.no) - pts(b.no));
+    const cnt = {};
+    items.forEach((it) => { const k = errOf(it); cnt[k] = (cnt[k] || 0) + 1; });
+    const tot = items.length;
+    const bar = tot ? `<div class="exbar">${Object.keys(ERR).filter((k) => cnt[k]).map((k) => `<i style="width:${(cnt[k] / tot) * 100}%;background:${ERR[k][1]}" title="${ERR[k][0]} ${cnt[k]}"></i>`).join("")}</div>
+      <div class="exleg">${Object.keys(ERR).filter((k) => cnt[k]).map((k) => `<span><i style="background:${ERR[k][1]}"></i>${ERR[k][0]} <b>${cnt[k]}</b></span>`).join("")}</div>` : "";
+    // 단원별로 잃은 점수 (따로 준 표가 없으면 틀린 문항에서 계산)
+    let units = arr(x.units);
+    if (!units.length) {
+      const m = new Map();
+      items.forEach((it) => { const u = it.unit || "단원 확인 필요"; const o = m.get(u) || { unit: u, nos: [], lost: 0 }; o.nos.push(it.no); o.lost += pts(it.points); m.set(u, o); });
+      units = [...m.values()].sort((a, b) => b.lost - a.lost || b.nos.length - a.nos.length).map((o) => ({ unit: o.unit, wrong: o.nos.join(", "), lost: o.lost || "" }));
+    }
+    const ut = units.length ? `<h4>단원별로 잃은 점수</h4><div class="tw"><table><thead><tr><th>단원</th><th>틀린 문항</th><th>잃은 점수</th></tr></thead><tbody>${units.map((u) => `<tr><th>${esc(u.unit)}</th><td>${esc(u.wrong)}</td><td>${esc(u.lost)}</td></tr>`).join("")}</tbody></table></div>` : "";
+    const it = items.length ? `<h4>틀린 문항</h4><div class="tw"><table class="exit"><thead><tr><th>번호</th><th>단원</th><th>배점</th><th>정답률</th><th>고른 답 → 정답</th><th>틀린 이유</th><th>진단과 보완</th></tr></thead><tbody>${items.map((q) => { const k = errOf(q); return `<tr><th>${esc(q.no)}</th><td>${esc(q.unit || "-")}</td><td>${esc(q.points || "-")}</td><td>${esc(q.rate || "-")}</td><td>${q.chosen || q.answer ? `${esc(q.chosen || "미응답")} → ${esc(q.answer || "?")}` : "-"}</td><td><span class="erc" style="--c:${ERR[k][1]}">${ERR[k][0]}</span></td><td class="exw">${esc(q.why || "")}${q.fix ? `<div class="exf">${esc(q.fix)}</div>` : ""}</td></tr>`; }).join("")}</tbody></table></div>` : "";
+    return `<div class="ex"><div class="exh"><b>${esc(x.title)}</b>${x.subject ? `<span class="exsub">${esc(x.subject)}</span>` : ""}${x.score ? `<span class="exsc">${esc(x.score)}</span>` : ""}</div>
+      ${x.summary ? `<p class="exsum">${esc(x.summary)}</p>` : ""}${bar}${ut}${it}
+      ${arr(x.steps).length ? `<h4>보완 방법</h4><ul>${arr(x.steps).map((y) => `<li>${esc(y)}</li>`).join("")}</ul>` : ""}</div>`;
+  }
+  function diagSec(dg) {
+    const ex = arr(dg && dg.exams);
+    if (!ex.length) return "";
+    return `${arr(dg.summary).length ? `<div class="box"><div class="lb">여러 시험에서 되풀이되는 점</div><ul>${arr(dg.summary).map((y) => `<li>${esc(y)}</li>`).join("")}</ul></div>` : ""}${ex.map(examCard).join("")}`;
+  }
+
   function render(el, d, opts = {}) {
     const r = d.report || {};
     const name = r.name || d.name || "";
@@ -183,6 +214,7 @@
       h += sec(tr.title || "성적 추이", `<div class="fig" data-trend="1"><svg></svg></div><div class="legend">${arr(tr.series).map((s, i) => `<span><i style="background:${COLORS[i % COLORS.length]}"></i>${esc(s.name)}</span>`).join("")}</div>`);
     }
     if (arr(r.subjects).length) h += sec("과목별 진단과 보완 방법", `<div class="subj">${arr(r.subjects).map(subjCard).join("")}</div>`);
+    { const dg = diagSec(r.diag); if (dg) h += sec("모의고사 문항 진단", dg); }
     if (arr(r.context).length) h += sec("입시 변화와 이 학생에게 주는 의미", `<ul class="ana">${arr(r.context).map((a) => `<li><b>${esc(a.head)}</b> ${esc(a.body)}</li>`).join("")}</ul>`);
     if (arr(r.actions).length) h += sec("보완 실행 계획", `<div class="acts">${arr(r.actions).map((a) => `<div class="act"><div class="w">${esc(a.when)}</div><b>${esc(a.title)}</b>${li(a.items)}</div>`).join("")}</div>`);
     if (opts.internal && arr(r.checks).length) h += sec("확인이 필요한 부분", `<ol class="checks">${arr(r.checks).map((c) => `<li><b>${esc(c.title)}</b>: ${esc(c.body)}</li>`).join("")}</ol>`, `<span class="int">선생님만 보임</span>`);
@@ -232,6 +264,7 @@
     if (arr(r.analysis).length) out.push("", "■ 분석", ...arr(r.analysis).map((a) => `- ${a.head} ${a.body}`));
     arr(r.plans).forEach((p) => out.push("", "■ " + (p.title || "진학 계획"), p.desc || "", ...arr(p.events).map((e) => `- ${e.at} ${e.label}${e.detail ? " (" + e.detail + ")" : ""}`)));
     if (arr(r.subjects).length) out.push("", "■ 과목별 보완", ...arr(r.subjects).map((x) => `- ${x.name}: ${x.now || ""} → ${arr(x.steps).join(" / ")}${x.goal ? " (목표: " + x.goal + ")" : ""}`));
+    arr(r.diag && r.diag.exams).forEach((x) => out.push("", `■ ${x.title}${x.subject ? " " + x.subject : ""}${x.score ? " (" + x.score + ")" : ""}`, x.summary || "", ...arr(x.items).map((q) => `- ${q.no}번 ${q.unit || ""} [${(ERR[q.error] || ERR.unknown)[0]}] ${q.why || ""}${q.fix ? " → " + q.fix : ""}`)));
     if (arr(r.actions).length) out.push("", "■ 보완 실행 계획", ...arr(r.actions).map((a) => `- [${a.when}] ${a.title}: ${arr(a.items).join(" / ")}`));
     return out.join("\n").trim();
   }

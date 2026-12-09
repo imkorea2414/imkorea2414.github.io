@@ -129,3 +129,21 @@
 .rm-sub span.x{color:var(--ink,#22302e);font-weight:700}
 .rm-xsep{position:absolute;left:0;right:0;border-top:2px dotted #b9c6c3}
 tr.xrow th,tr.xrow td{border-top:2px solid #b9c6c3}
+
+/* 모의고사 문항 진단 */
+.ex{background:var(--card);border:1px solid var(--line);border-radius:12px;padding:16px 18px;margin-top:12px}
+.exh{display:flex;flex-wrap:wrap;align-items:baseline;gap:8px 12px}.exh b{font-size:18px}
+.exsub{font-size:13px;font-weight:700;background:var(--tint);color:var(--teal);border-radius:999px;padding:1px 10px}
+.exsc{margin-left:auto;font-weight:800;color:var(--teal)}
+.exsum{margin:8px 0}
+.exbar{display:flex;height:12px;border-radius:99px;overflow:hidden;margin:10px 0 6px;background:var(--line)}
+.exbar i{display:block;height:100%}
+.exleg{display:flex;flex-wrap:wrap;gap:6px 14px;font-size:13px;color:var(--mute)}
+.exleg i{display:inline-block;width:10px;height:10px;border-radius:3px;margin-right:5px;vertical-align:0}
+.exleg b{color:var(--ink)}
+.ex h4{font-size:14px;color:var(--mute);margin:14px 0 6px}
+.ex ul{margin:0;padding-left:20px}
+.exit td.exw{white-space:normal;text-align:left;min-width:240px;line-height:1.5}
+.exf{color:var(--teal);font-weight:600;margin-top:4px}
+.erc{display:inline-block;font-size:12px;font-weight:700;color:var(--c);border:1.5px solid var(--c);border-radius:999px;padding:0 8px;white-space:nowrap}
+@media print{.ex{break-inside:avoid}}
