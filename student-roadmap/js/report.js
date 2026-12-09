@@ -177,7 +177,7 @@
     const ut = units.length ? `<h4>단원별로 잃은 점수</h4><div class="tw"><table><thead><tr><th>단원</th><th>틀린 문항</th><th>잃은 점수</th></tr></thead><tbody>${units.map((u) => `<tr><th>${esc(u.unit)}</th><td>${esc(u.wrong)}</td><td>${esc(u.lost)}</td></tr>`).join("")}</tbody></table></div>` : "";
     const it = items.length ? `<h4>틀린 문항</h4><div class="tw"><table class="exit"><thead><tr><th>번호</th><th>단원</th><th>배점</th><th>정답률</th><th>고른 답 → 정답</th><th>틀린 이유</th><th>진단과 보완</th></tr></thead><tbody>${items.map((q) => { const k = errOf(q); return `<tr><th>${esc(q.no)}</th><td>${esc(q.unit || "-")}</td><td>${esc(q.points || "-")}</td><td>${esc(q.rate || "-")}</td><td>${q.chosen || q.answer ? `${esc(q.chosen || "미응답")} → ${esc(q.answer || "?")}` : "-"}</td><td><span class="erc" style="--c:${ERR[k][1]}">${ERR[k][0]}</span></td><td class="exw">${esc(q.why || "")}${q.fix ? `<div class="exf">${esc(q.fix)}</div>` : ""}</td></tr>`; }).join("")}</tbody></table></div>` : "";
     return `<div class="ex"><div class="exh"><b>${esc(x.title)}</b>${x.subject ? `<span class="exsub">${esc(x.subject)}</span>` : ""}${x.score ? `<span class="exsc">${esc(x.score)}</span>` : ""}</div>
-      ${x.summary ? `<p class="exsum">${esc(x.summary)}</p>` : ""}${bar}${ut}${it}
+      ${x.summary ? `<p class="exsum">${esc(x.summary)}</p>` : ""}${x.pending ? `<p class="tnote">정답·단원·배점과 보완 방법은 자동 분석 뒤에 채워집니다.</p>` : ""}${bar}${ut}${it}
       ${arr(x.steps).length ? `<h4>보완 방법</h4><ul>${arr(x.steps).map((y) => `<li>${esc(y)}</li>`).join("")}</ul>` : ""}</div>`;
   }
   function diagSec(dg) {
@@ -269,5 +269,5 @@
     return out.join("\n").trim();
   }
 
-  window.SR = { render, toText, esc, fmtDate, roadmap, planTable };
+  window.SR = { render, toText, esc, fmtDate, roadmap, planTable, ERR };
 })();

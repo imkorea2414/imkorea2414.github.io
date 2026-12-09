@@ -141,3 +141,13 @@ select.i.sm{padding:6px 6px}
 .side select.i{margin-top:6px}
 .edt tr.xrow th,.edt tr.xrow td{border-top:2px dotted #b9c6c3}
 .edt tr.xrow th small{display:block;font-weight:400;font-size:11px;color:var(--mute)}
+/* 모의고사 문항 기록 */
+.exg{display:grid;grid-template-columns:1.4fr .8fr 1.2fr 1fr;gap:10px}
+.exg .row2{margin-top:0}
+.ext{min-width:820px}
+.ext td .i{min-width:52px}
+.ext td:first-child .i{min-width:52px;width:60px}
+.ext td:nth-child(4) .i{min-width:120px}
+.ext td:nth-child(7) .i{min-width:200px}
+@media(max-width:700px){.exg{grid-template-columns:1fr 1fr}}
+.exf .ck{white-space:normal;align-items:flex-start}

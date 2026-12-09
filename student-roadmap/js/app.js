@@ -252,10 +252,13 @@
       <p class="note" style="margin:4px 0 0">드라이브 '리뉴젠 학생 로드맵 자료' 폴더 안의 이 학생 폴더 주소를 붙여 넣으면 리포트 위에 바로가기 버튼이 생깁니다.</p>
       ${FIELDS.slice(0, 4).map(fieldHTML).join("")}
       <h2 class="fh">성적 기록</h2><div id="scbox"></div>
+      <h2 class="fh">모의고사 문항 기록</h2><div id="exbox"></div>
       ${FIELDS.slice(4).map(fieldHTML).join("")}
       <div class="bar" style="margin-top:20px"><button class="btn pri" id="sv" type="submit">저장</button>${c ? `<button class="btn" type="button" id="rmb">${c.report && c.report.plans && c.report.plans.length ? "로드맵 편집" : "로드맵 만들기"}</button>` : ""}${c && c.report ? `<button class="btn" type="button" id="cx">리포트로 돌아가기</button>` : ""}</div>
 </form>`;
     window.SRS.bind(document.getElementById("scbox"), S.sc);
+    S.ex = window.SRX.fromInput(inp);
+    window.SRX.bind(document.getElementById("exbox"), S.ex, safeUrl(inp.drive));
     document.getElementById("f").onsubmit = (e) => { e.preventDefault(); save(); };
     const cx = document.getElementById("cx"); if (cx) cx.onclick = reportView;
     const rmb = document.getElementById("rmb"); if (rmb) rmb.onclick = roadmapView;
@@ -268,7 +271,8 @@
 
   function readForm() {
     const v = (id) => document.getElementById(id).value.trim();
-    const input = {}; FIELDS.forEach(([k]) => (input[k] = v(k)));
+    // 폼에 없는 값(밤 작업이 넣은 기록 등)은 그대로 두고 폼 칸만 덮어쓴다
+    const input = { ...((S.cur && S.cur.input) || {}) }; FIELDS.forEach(([k]) => (input[k] = v(k)));
     input.drive = safeUrl(v("drive"));
     return { name: v("name"), age: v("age") ? +v("age") : null, entered: v("entered") || null, community: v("scm") || null, input };
   }
@@ -279,10 +283,15 @@
     if (!row.name) return alertBox("이름을 적어 주세요.");
     if (!S.all && !row.community) return alertBox("공동체가 지정되지 않아 저장할 수 없습니다. 관리자에게 문의해 주세요.");
     row.input.scores = window.SRS.clean(S.sc || {});
+    row.input.exams = window.SRX.clean(S.ex || []);
+    if (!row.input.exams.length) delete row.input.exams;
     const had = S.cur && S.cur.report;
-    if (window.SRS.hasData(row.input.scores) || (had && had.tables)) {
-      const base = had || { name: row.name, age: row.age, entered: row.entered, faith: row.input.faith, life: row.input.life };
-      row.report = window.SRS.mergeIntoReport(base, row.input.scores);
+    const base = had || { name: row.name, age: row.age, entered: row.entered, faith: row.input.faith, life: row.input.life };
+    let rep = null;
+    if (window.SRS.hasData(row.input.scores) || (had && had.tables)) rep = window.SRS.mergeIntoReport(base, row.input.scores);
+    if (row.input.exams || (had && had.diag)) rep = window.SRX.mergeIntoReport(rep || base, row.input.exams || []);
+    if (rep) {
+      row.report = rep;
       if (!S.cur || !S.cur.analyzed_at) row.analyzed_at = new Date().toISOString();
     }
     const q = S.cur ? sb.from("sr_students").update(row).eq("id", S.cur.id) : sb.from("sr_students").insert(row);
