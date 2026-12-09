@@ -21,8 +21,10 @@
 
 
   async function loadComms() {
-    const { data } = await sb.from("sr_communities").select("name").order("sort").order("name");
+    let { data, error } = await sb.from("sr_communities").select("name,drive").order("sort").order("name");
+    if (error) ({ data } = await sb.from("sr_communities").select("name").order("sort").order("name"));
     S.comms = (data || []).map((r) => r.name);
+    S.commDrive = {}; (data || []).forEach((r) => { if (r.drive) S.commDrive[r.name] = r.drive; });
     return S.comms;
   }
   const commSel = (id, val, opts = {}) => `<select class="i${opts.sm ? " sm" : ""}" id="${id}" ${opts.attr || ""}>${opts.empty !== false ? `<option value="">${opts.emptyText || "공동체 미지정"}</option>` : ""}${(S.comms || []).map((c) => `<option ${c === val ? "selected" : ""}>${esc(c)}</option>`).join("")}</select>`;
@@ -83,7 +85,7 @@
         ${S.admin ? `<button class="btn" id="mem">사용자 관리 <span class="dot ok" id="pend" hidden></span></button>` : ""}
         <input class="i" id="q" placeholder="이름 검색" value="${esc(S.q)}">
         ${S.all ? `<select class="i" id="cf"><option value="">모든 공동체</option>${(S.comms || []).map((c) => `<option ${c === S.cf ? "selected" : ""}>${esc(c)}</option>`).join("")}<option value="-" ${S.cf === "-" ? "selected" : ""}>공동체 미지정</option></select>` : ""}
-        <a class="drv" href="${DRIVE_ROOT}" target="_blank" rel="noopener">구글 드라이브 자료 폴더 ↗</a>
+        ${(() => { const d = !S.all && S.me.community && safeUrl((S.commDrive || {})[S.me.community]); return `<a class="drv" href="${esc(d || DRIVE_ROOT)}" target="_blank" rel="noopener">${d ? esc(S.me.community) + " 드라이브 폴더 ↗" : "구글 드라이브 자료 폴더 ↗"}</a>`; })()}
         <div class="list" id="list"></div></aside>
       <main class="main"><div class="wrap" id="main"></div></main></div>`;
     document.getElementById("new").onclick = () => { S.cur = null; history.replaceState(null, "", location.pathname); formView(); renderList(); };
@@ -157,8 +159,8 @@
         OWNER(m) ? `<span class="note">변경 불가</span>` : m.status === "approved" ? `<button class="btn sm" data-a="${m.is_admin ? "unadm" : "adm"}" data-u="${esc(m.user_id)}">${m.is_admin ? "관리자 해제" : "관리자로 지정"}</button><button class="btn warn sm" data-a="no" data-u="${esc(m.user_id)}">사용 중지</button>` : ""}</div></td></tr>`).join("")}</tbody></table></div>`
       : `<p class="msg">아직 가입한 사람이 없습니다.</p>`}</div>
       <div class="panel" style="margin-top:16px"><h2 style="margin:0 0 6px;font-size:20px">공동체</h2>
-      <p class="note">가입할 때 고르는 공동체 목록입니다. 선생님은 <b>자기 공동체 학생만</b> 보고, '전체 보기'에 체크한 사람과 관리자는 모든 공동체를 봅니다.</p>
-      <div class="bar">${(S.comms || []).map((c) => `<span class="chip">${esc(c)} <button class="x" title="이름 바꾸기" data-cr="${esc(c)}">✎</button><button class="x" title="삭제" data-cd="${esc(c)}">×</button></span>`).join("") || `<span class="note">아직 공동체가 없습니다. 먼저 추가해 주세요.</span>`}</div>
+      <p class="note">가입할 때 고르는 공동체 목록입니다. 선생님은 <b>자기 공동체 학생만</b> 보고, '전체 보기'에 체크한 사람과 관리자는 모든 공동체를 봅니다.<br>공동체를 추가하면 매일 밤 자동 작업 때 구글 드라이브 '리뉴젠 학생 로드맵 자료' 안에 <b>같은 이름의 폴더</b>가 만들어집니다(📁). 그 공동체 학생 폴더는 그 안에 만들면 됩니다.</p>
+      <div class="bar">${(S.comms || []).map((c) => `<span class="chip">${esc(c)}${safeUrl((S.commDrive || {})[c]) ? ` <a class="x" href="${esc(S.commDrive[c])}" target="_blank" rel="noopener" title="드라이브 폴더 열기">📁</a>` : ` <span class="note" title="밤 자동 작업 때 드라이브 폴더가 만들어집니다">(폴더 준비 중)</span>`} <button class="x" title="이름 바꾸기" data-cr="${esc(c)}">✎</button><button class="x" title="삭제" data-cd="${esc(c)}">×</button></span>`).join("") || `<span class="note">아직 공동체가 없습니다. 먼저 추가해 주세요.</span>`}</div>
       <div class="bar" style="margin-top:10px"><input class="i sm" id="nc" placeholder="새 공동체 이름" style="flex:1 1 200px"><button class="btn sm pri" id="ncb">공동체 추가</button></div></div>`;
     document.getElementById("cpl").onclick = async () => { try { await navigator.clipboard.writeText(document.getElementById("applink").value); membersView("앱 주소를 복사했습니다. 선생님께 보내 주세요."); } catch { document.getElementById("applink").select(); } };
     const upd = async (u, patch, okMsg) => {
