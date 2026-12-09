@@ -3,7 +3,11 @@
   const esc = (v) => String(v ?? "").replace(/[&<>"']/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[c]));
   const arr = (v) => (Array.isArray(v) ? v : []);
   const COLORS = ["#2f6fbf", "#d0483f", "#0b6e69", "#8a5cc7", "#e0a030", "#3a9a5b", "#c2549b"];
-  const LV = { focus: "검정고시 집중", base: "기초 과정", ma: "중A", mb: "중B", a: "고A", b: "고B", c: "고C·수능", gap: "계획 없음" };
+  const LV = { focus: "검정고시 집중", base: "기초 과정", ma: "중A", mb: "중B", a: "고A", b: "고B", c: "고C·수능", toeic: "토익·어학원", self: "개별학습", gap: "계획 없음" };
+  // 범례에 늘 보이는 색 (토익·개별학습은 로드맵에 쓴 경우에만 범례에 나온다)
+  const LV_BASE = ["focus", "base", "ma", "mb", "a", "b", "c", "gap"];
+  // 따로 하는 학습 줄 (예: 개별학습 — 기탄수학). '전 과목 묶음' 막대가 덮지 않는다.
+  const extrasOf = (p) => { const subs = arr(p.subjects); return arr(p.extras).map((x) => String(x || "").trim()).filter((x) => x && !subs.includes(x)); };
 
   function fmtDate(d) {
     if (!d) return "-";
@@ -30,7 +34,8 @@
     const ageStart = +p.ageStart || +age || null;
     const segs = arr(p.segments);
     const subs = arr(p.subjects).length ? arr(p.subjects) : ["국어", "수학", "영어", "과학", "사회"];
-    const ROW = 46, GAP = 8;
+    const extras = extrasOf(p);
+    const ROW = 46, GAP = 8, XGAP = extras.length ? 14 : 0;
     let tl = "";
     const yearX = [];
     for (let i = 0; i <= ey - sy + 1; i++) {
@@ -78,7 +83,10 @@
     const tlH = Math.max(250, bottom + 16);
 
     let blocks = "";
-    const H = subs.length * ROW - GAP;
+    const HS = subs.length * ROW - GAP; // 과목 줄 높이 (전 과목 묶음 막대)
+    const H = (subs.length + extras.length) * ROW - GAP + XGAP;
+    const rowTop = (name) => { const r = subs.indexOf(name); if (r >= 0) return r * ROW; const k = extras.indexOf(name); return k >= 0 ? (subs.length + k) * ROW + XGAP : null; };
+    const used = new Set();
     arr(p.blocks).forEach((b) => {
       const s = segs[+b.seg], s2 = segs[b.segTo != null ? +b.segTo : +b.seg] || s;
       if (!s) return;
@@ -87,13 +95,15 @@
       const left = pos(a) + 0.35, w = pos(z + 1) - pos(a) - 0.7;
       const lv = LV[b.level] ? b.level : "a";
       let top, h;
-      if (b.subject === "*" || !b.subject) { top = 0; h = H; }
-      else { const r = subs.indexOf(b.subject); if (r < 0) return; top = r * ROW; h = ROW - GAP; }
+      if (b.subject === "*" || !b.subject) { top = 0; h = HS; }
+      else { top = rowTop(b.subject); if (top == null) return; h = ROW - GAP; }
+      used.add(lv);
       blocks += `<div class="rm-b lv-${lv}" style="left:${left}%;width:${w}%;top:${top}px;height:${h}px" title="${esc(b.subject === "*" ? "전 과목" : b.subject)}">${esc(b.text)}</div>`;
     });
-    const subLab = subs.map((s) => `<span style="height:${ROW}px">${esc(s)}</span>`).join("");
+    const subLab = subs.map((s) => `<span style="height:${ROW}px">${esc(s)}</span>`).join("") + extras.map((s, k) => `<span class="x" style="height:${ROW}px;${k === 0 ? `margin-top:${XGAP}px` : ""}">${esc(s)}</span>`).join("");
+    const sep = extras.length ? `<div class="rm-xsep" style="top:${subs.length * ROW - GAP / 2 + XGAP / 2 - 1}px"></div>` : "";
     const tags = arr(p.tags).map((t) => `<div><span class="tag">${esc(t.tag)}</span>${esc(t.text)}</div>`).join("");
-    const legend = Object.entries(LV).map(([k, v]) => `<span><i class="lv-${k}"></i>${v}</span>`).join("");
+    const legend = Object.entries(LV).filter(([k]) => LV_BASE.includes(k) || used.has(k)).map(([k, v]) => `<span><i class="lv-${k}"></i>${v}</span>`).join("");
 
     return `<div class="rm"><div class="rm-in">
       <div class="rm-head"><div class="rm-name">${esc(name)}${age ? `(${esc(age)})` : ""}</div><div class="rm-tags">${tags}</div>${p.note ? `<div class="rm-note">${esc(p.note)}</div>` : ""}</div>
@@ -102,7 +112,7 @@
         <div class="rm-lab"><span>신앙/선교</span></div><div class="rm-txt">${esc(p.faith || "-")}</div>
         <div class="rm-lab"><span>생활</span></div><div class="rm-txt">${esc(p.life || "-")}</div>
         <div class="rm-lab"><span>학습</span></div><div></div>
-        <div class="rm-sub">${subLab}</div><div class="rm-grid" style="height:${H}px">${blocks}</div>
+        <div class="rm-sub">${subLab}</div><div class="rm-grid" style="height:${H}px">${sep}${blocks}</div>
       </div>
       <div class="rm-legend">${legend}${c ? `<span><i style="background:var(--red)"></i>현재 시기</span>` : ""}</div>
     </div></div>
@@ -111,6 +121,7 @@
 
   function planTable(p) {
     const segs = arr(p.segments), subs = arr(p.subjects).length ? arr(p.subjects) : ["국어", "수학", "영어", "과학", "사회"];
+    const extras = extrasOf(p);
     const inSeg = (b, i) => { const a = +b.seg, z = b.segTo != null ? +b.segTo : a; return i >= a && i <= z; };
     const bl = arr(p.blocks).map((b) => ({ ...b, has: (i) => inSeg(b, i) }));
     const head = `<tr><th>과목</th>${segs.map((s, i) => `<th>${"①②③④⑤⑥⑦⑧⑨⑩"[i] || i + 1} ${esc(s.label)}</th>`).join("")}</tr>`;
@@ -118,12 +129,12 @@
       let tds = "";
       segs.forEach((s, i) => {
         const star = bl.find((b) => b.has(i) && (b.subject === "*" || !b.subject));
-        if (star) { if (r === 0) tds += `<td rowspan="${subs.length}" style="background:#e5f5ef;color:var(--teal);font-weight:700;white-space:normal">${esc(star.text)}</td>`; return; }
+        if (star) { if (r === 0) tds += `<td rowspan="${subs.length}" style="${star.level === "toeic" ? "background:#fff1d2;color:#5a3b00" : "background:#e5f5ef;color:var(--teal)"};font-weight:700;white-space:normal">${esc(star.text)}</td>`; return; }
         const b = bl.find((x) => x.has(i) && x.subject === sub);
         tds += b ? `<td class="${b.level === "gap" ? "gap" : ""}">${esc(b.text)}</td>` : `<td>-</td>`;
       });
       return `<tr><th>${esc(sub)}</th>${tds}</tr>`;
-    }).join("");
+    }).join("") + extras.map((sub) => `<tr class="xrow"><th>${esc(sub)}</th>${segs.map((s, i) => { const b = bl.find((x) => x.has(i) && x.subject === sub); return b ? `<td class="${b.level === "gap" ? "gap" : ""}">${esc(b.text)}</td>` : `<td>-</td>`; }).join("")}</tr>`).join("");
     return `<div class="tw"><table><thead>${head}</thead><tbody>${body}</tbody></table></div>`;
   }
 

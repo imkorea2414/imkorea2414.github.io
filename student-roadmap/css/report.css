@@ -124,3 +124,8 @@
 .lv-ma{background:#d6e6fb}
 .lv-mb{background:#8fbbef}
 .lv-c{background:var(--teal);color:#fff}
+.lv-toeic{background:#ffd27a;color:#5a3b00}
+.lv-self{background:#e4d8f6;color:#4a2f78}
+.rm-sub span.x{color:var(--ink,#22302e);font-weight:700}
+.rm-xsep{position:absolute;left:0;right:0;border-top:2px dotted #b9c6c3}
+tr.xrow th,tr.xrow td{border-top:2px solid #b9c6c3}
