@@ -256,6 +256,7 @@
       <div class="bar" style="margin-top:20px"><button class="btn pri" id="sv" type="submit">저장</button>${c ? `<button class="btn" type="button" id="rmb">${c.report && c.report.plans && c.report.plans.length ? "로드맵 편집" : "로드맵 만들기"}</button>` : ""}${c && c.report ? `<button class="btn" type="button" id="cx">리포트로 돌아가기</button>` : ""}</div>
 </form>`;
     window.SRS.bind(document.getElementById("scbox"), S.sc);
+    if (window.SRT && window.SRT.bindForm) window.SRT.bindForm(document.getElementById("trbox"));
     S.ex = window.SRX.fromInput(inp);
     window.SRX.bind(document.getElementById("exbox"), S.ex, safeUrl(inp.drive));
     document.getElementById("f").onsubmit = (e) => { e.preventDefault(); save(); };

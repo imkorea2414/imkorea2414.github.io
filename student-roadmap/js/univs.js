@@ -1,0 +1,195 @@
+// 대학별 검정고시 성적 환산 (2027학년도 수시 모집요강에서 확인한 대학만) → 학생 점수로 환산 결과·추천 순서
+// window.SRU = { UNIVS, NOT_OK, gedOf(report), calc(univ, ged, track), section(track, report), sources(track, report) }
+// 원칙: 환산표·산출식·수능최저는 모두 모집요강(쪽수)에서 확인한 것만 넣는다. 추천 순서는 '리뉴젠 제안'(참고용, 합격 가능성 아님).
+(function () {
+  const esc = (v) => String(v ?? "").replace(/[&<>"']/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[c]));
+  const arr = (v) => (Array.isArray(v) ? v : []);
+  const CDN = "https://cdn013.negagea.net/dgsmidc/omr/seoul/web/univ_info2026/";
+  const doc = (u) => `${CDN}${u}/${u}_2027학년도_수시모집요강.pdf`;
+
+  // 구간표: [[이상, 값], ...] 위에서부터 처음 맞는 칸
+  const band = (tbl, x) => { for (const [min, v] of tbl) if (x >= min) return v; return tbl[tbl.length - 1][1]; };
+  // 학생 내신 등급별 점수(같은 척도)로 '학교 내신 몇 등급 정도'인지
+  function equiv(stu, v) {
+    if (!stu) return null;
+    for (let i = 0; i < stu.length; i++) {
+      if (v >= stu[i] - 1e-9) return i === 0 || Math.abs(v - stu[i]) < 1e-9 ? { g: i + 1, txt: `${i + 1}등급` } : { g: i + 0.5, txt: `${i}~${i + 1}등급 사이` };
+    }
+    return { g: 9, txt: "9등급" };
+  }
+  const SIX = ["국어", "수학", "영어", "사회", "과학", "한국사"];
+  const w = (o) => o; // 가중치 표기용
+
+  // conv: { subj(track) → 반영 과목, wt(track) → 가중치, tbl, total(avg) → [점수, 만점, 글], stu: 학생 등급별 점수(같은 척도) }
+  const UNIVS = [
+    { k: "cnu", name: "충남대학교", grp: "거점국립대", where: "대전", jt: "학생부교과(일반전형)", url: doc("충남대학교"), pages: "p.18~21, p.90",
+      nurse: true, csat: "있음: 인문·사회·간호 등 국·영·수·탐(1) 중 3개 합 12, 자연·공과 3개 합 12 (수학과·정보통계는 수학 필수)", csatNone: false,
+      how: "과목 점수 → 구간별 반영점수(75점 만점), 국·영·수 3단위·나머지 1단위로 평균. 선택과목(도덕)까지 모두 반영.",
+      conv: { subj: () => [...SIX, "도덕"], wt: () => w({ 국어: 3, 수학: 3, 영어: 3 }), tbl: [[95, 75], [90, 65], [85, 55], [80, 45], [70, 35], [60, 25], [0, 20]], max: 75,
+        total: (a) => [a, 75, `교과성적 ${a.toFixed(2)} / 75점`] } },
+    { k: "cbnu", name: "충북대학교", grp: "거점국립대", where: "충북 청주", jt: "학생부교과(학생부교과전형)", url: doc("충북대학교"), pages: "p.34~36, p.103",
+      nurse: true, csat: "있음: 국·수·영·탐(1) 중 2개 합 — 인문·자연 8, 간호 6, 사범 7 (교과전형은 수능 응시가 지원 자격)", csatNone: false,
+      how: "국·영·수·사·과 5과목 점수 → 등급점수(9점 만점), 계열별 가중치(인문: 국·영·사 3, 수 2, 과 1 / 자연: 수·영·과 3, 국 2, 사 1)로 평균 × 4 + 기본 40점.",
+      conv: { subj: () => ["국어", "수학", "영어", "사회", "과학"], wt: (tr) => (tr === "nat" ? { 수학: 3, 영어: 3, 과학: 3, 국어: 2, 사회: 1 } : { 국어: 3, 영어: 3, 사회: 3, 수학: 2, 과학: 1 }), def: 1,
+        tbl: [[100, 9], [95, 8.5], [90, 8], [80, 7.5], [70, 7], [60, 4], [0, 0]], max: 9, total: (a) => { const t = a * 4 + 40; return [t, 76, `교과성적 ${t.toFixed(2)}점 (최고 76점)`]; } } },
+    { k: "jbnu", name: "전북대학교", grp: "거점국립대", where: "전북 전주", jt: "학생부교과(일반학생전형)", url: doc("전북대학교"), pages: "p.51~54, p.57",
+      nurse: true, csat: "있음: 간호 2개 합 6, 인문 2개 합 7~8, 자연·공과 수학 포함 2개 합 8 (모집단위별로 요강 확인)", csatNone: false,
+      how: "필수 6과목 점수 → 등급점수(9.8 만점 척도), 국·수·영 3단위·나머지 1단위로 평균. 930 + 70 × 평균/9.8.",
+      conv: { subj: () => SIX, wt: () => ({ 국어: 3, 수학: 3, 영어: 3 }), tbl: [[100, 8.8], [95, 8.3], [90, 7.8], [80, 6.8], [70, 4.6], [60, 2.4], [0, 0.2]], max: 8.8,
+        stu: [9.8, 9.3, 8.8, 8.3, 7.8, 6.8, 4.6, 2.4, 0.2], total: (a) => { const t = 930 + (70 * a) / 9.8; return [t, 1000, `교과성적 ${t.toFixed(2)} / 1000점`]; } } },
+    { k: "jnu", name: "전남대학교", grp: "거점국립대", where: "광주", jt: "학생부교과(일반)", url: doc("전남대학교"), pages: "p.23, p.50~52, p.59",
+      nurse: true, csat: "있음: 간호 국·수·영·탐(1) 중 3개 합 9 (2027 변경), 여수캠퍼스는 대부분 없음", csatNone: false,
+      how: "성적증명서의 전 과목 점수 → 환산점수(88점 만점), 국·영·수 3단위·나머지 1단위로 평균 × 2.25 + 기본 660점.",
+      conv: { subj: () => [...SIX, "도덕"], wt: () => ({ 국어: 3, 수학: 3, 영어: 3 }), tbl: [[100, 88], [95, 85], [90, 80], [85, 75], [80, 70], [70, 62], [60, 52], [0, 0]], max: 88,
+        stu: [100, 95, 90, 85, 80, 75, 70, 65, 0], total: (a) => { const t = 660 + a * 2.25; return [t, 885, `교과성적 ${t.toFixed(2)}점 (학교 내신 1등급이면 885점)`]; } } },
+    { k: "gnu", name: "경상국립대학교", grp: "거점국립대", where: "경남 진주", jt: "학생부교과(일반전형)", url: doc("경상국립대학교"), pages: "p.30, p.51~53, p.56",
+      nurse: true, csat: "일부 학과만: 국·영·수·탐(1) 중 2개 합 — 예: 간호 8, 경영대 10 (한국사 응시 필수)", csatNone: false,
+      how: "필수 6과목 점수 → 환산점수(100점 만점), 국·영·수 2단위·사·과·한 1단위로 평균 + 기본 850점 (검정고시 최고 950점, 학교 내신 최고 1000점).",
+      conv: { subj: () => SIX, wt: () => ({ 국어: 2, 수학: 2, 영어: 2 }), tbl: [[100, 100], [95, 90], [90, 75], [85, 70], [80, 60], [75, 50], [70, 40], [0, 0]], max: 100,
+        stu: [150, 135, 120, 105, 90, 75, 60, 40, 0], total: (a) => { const t = 850 + a; return [t, 1000, `교과성적 ${t.toFixed(2)} / 1000점`]; } } },
+    { k: "kwnu", name: "강원대학교", grp: "거점국립대", where: "강원 춘천·삼척", jt: "학생부교과(일반교과전형)", url: doc("강원대학교"), pages: "p.34~35, p.78~81, p.83",
+      nurse: true, csat: "있음: 국·수·영·탐(1) 중 3개 합 — 인문사회 13, 간호 10", csatNone: false,
+      how: "6과목 점수 → 환산점수(1000점 척도), 국·영·수 3단위·사·과·한 2단위로 평균.",
+      conv: { subj: () => SIX, wt: () => ({ 국어: 3, 수학: 3, 영어: 3, 사회: 2, 과학: 2, 한국사: 2 }), tbl: [[100, 925], [95, 895], [90, 865], [85, 850], [80, 820], [75, 790], [0, 280]], max: 925,
+        stu: [1000, 970, 940, 910, 880, 850, 820, 790, 280], total: (a) => [a, 1000, `교과성적 ${a.toFixed(2)} / 1000점`] } },
+    { k: "jejunu", name: "제주대학교", grp: "거점국립대", where: "제주", jt: "학생부교과(일반학생전형)", url: doc("제주대학교"), pages: "p.10~11, p.67~70",
+      nurse: true, csat: "있음: 인문·사회 2개 합 9, 자연·공대 2개 합 10, 간호 3개 합 11, 사범 3개 합 10 (한국사 필수)", csatNone: false,
+      how: "필수 과목 점수 → 등급별 환산점수(1000점 척도), 계열별 가중치(인문: 국·수·영 3, 사 2, 과·한 1 / 자연: 국·수·영 3, 과 2, 사·한 1)로 평균.",
+      conv: { subj: () => SIX, wt: (tr) => (["nat", "eng", "med"].includes(tr) ? { 국어: 3, 수학: 3, 영어: 3, 과학: 2, 사회: 1, 한국사: 1 } : { 국어: 3, 수학: 3, 영어: 3, 사회: 2, 과학: 1, 한국사: 1 }),
+        tbl: [[100, 970], [95, 950], [90, 930], [85, 910], [80, 890], [70, 870], [60, 850], [0, 830]], max: 970, stu: [1000, 980, 960, 940, 920, 900, 880, 860, 840], total: (a) => [a, 1000, `환산 ${a.toFixed(2)} / 1000점`] } },
+    { k: "mju", name: "명지대학교", grp: "수도권", where: "서울·경기 용인", jt: "학생부교과(교과면접전형)", url: doc("명지대학교"), pages: "p.20~22, p.81~83",
+      nurse: false, other: "간호학과 없음. 청소년지도학·아동학 전공 있음", csat: "없음 (수시 전 전형)", csatNone: true,
+      how: "인문: 국·수·영·사 / 자연: 국·수·영·과 점수 → 등급(100점=3등급, 95점 이상=4등급 …)과 환산점수. 1단계 교과 100%(5배수), 2단계 교과 70% + 면접 30%.",
+      conv: { subj: (tr) => (["nat", "eng", "med"].includes(tr) ? ["국어", "수학", "영어", "과학"] : tr === "art" ? ["국어", "영어"] : ["국어", "수학", "영어", "사회"]), wt: () => ({}), def: 1,
+        tbl: [[100, 98], [95, 94], [90, 90], [80, 80], [70, 60], [60, 30], [0, 0]], grade: [[100, 3], [95, 4], [90, 5], [80, 6], [70, 7], [60, 8], [0, 9]], max: 98, total: (a) => [a, 100, `환산점수 평균 ${a.toFixed(2)} (학교 1등급 100)`] } },
+    { k: "sungkyul", name: "성결대학교", grp: "수도권", where: "경기 안양", jt: "학생부교과(교과성적우수자전형)", url: doc("성결대학교"), pages: "p.31, p.50~51",
+      nurse: false, other: "간호학과 없음. 신학·기독교교육상담·사회복지학과 있음", csat: "없음", csatNone: true,
+      how: "검정고시 전 과목 평균점수 → 비교내신 등급(99점 넘으면 1등급 … 64점 이하 9등급). 학생부교과 100%.",
+      conv: { avg: true, grade: [[99.01, 1], [98.01, 2], [96.01, 3], [90.01, 4], [84.01, 5], [77.01, 6], [70.01, 7], [64.01, 8], [0, 9]] } },
+    { k: "daejin", name: "대진대학교", grp: "수도권", where: "경기 포천", jt: "학생부교과(학생부우수자전형)", url: doc("대진대학교"), pages: "p.17, p.47~49",
+      nurse: true, other: "아동학·사회복지학과 있음", csat: "없음", csatNone: true,
+      how: "검정고시 전 과목 평균 → 등급(95.6점 이상 3등급, 84점 이상 4등급 …). 학생부 70% + 면접 30%.",
+      conv: { avg: true, grade: [[95.6, 3], [84, 4], [76, 5], [69.2, 6], [64.4, 7], [61.6, 8], [0, 9]] } },
+    { k: "hansei", name: "한세대학교", grp: "수도권", where: "경기 군포", jt: "학생부교과(면접우수자전형)", url: doc("한세대학교"), pages: "p.23, p.26",
+      nurse: true, csat: "없음", csatNone: true,
+      how: "검정고시 합격 평균점수 × 0.95를 학생부 점수로 씀 (만점이어도 95%). 학생부교과 60% + 면접 40%.",
+      conv: { avg: true, total: (a) => [a * 0.95 * 6, 600, `학생부 ${(a * 0.95 * 6).toFixed(2)} / 600점`] } },
+    { k: "shinhan", name: "신한대학교", grp: "수도권", where: "경기 의정부·동두천", jt: "학생부교과(일반전형)", url: doc("신한대학교"), pages: "p.24~25, p.76",
+      nurse: true, other: "상담심리학과(사회과학대학 통합 모집) 있음", csat: "없음", csatNone: true,
+      how: "검정고시 취득점수 × 0.99로 환산 (과목별인지 평균인지 요강에 명시 없음 — 평균으로 계산). 학생부 60% + 면접 40%.", warn: "요강 표지에 다른 학년도 문구가 섞여 있어 입학처 최종본 확인 필요",
+      conv: { avg: true, total: (a) => [a * 0.99 * 6, 600, `학생부 ${(a * 0.99 * 6).toFixed(2)} / 600점`] } },
+  ];
+  // 학생부교과에 검정고시 지원이 안 되는 대학 (요강 확인)
+  const NOT_OK = [
+    { name: "경북대학교", url: doc("경북대학교"), pages: "p.4, p.25~27, p.89", why: "교과우수자·지역인재는 검정고시 불가(사회통합전형만 가능). 학생부종합(일반학생)은 대체서식으로 지원 가능." },
+    { name: "부산대학교", url: "https://go.pusan.ac.kr/down/mojib/RF(0)_2607079150.pdf", pages: "p.7, p.28, p.34", why: "학생부교과·학생부종합(일반) 모두 국내 고교 3개 학기 이상 성적이 있어야 함. 논술·실기 등은 가능." },
+    { name: "가천대학교", url: `${CDN}가천대학교/가천대학교_2027학년도_수시모집요강.PDF`, pages: "p.86", why: "검정고시 출신은 실기우수자 전형만 지원 가능(교과 불가). 간호·심리학과 있음." },
+    { name: "삼육대학교", url: doc("삼육대학교"), pages: "p.11, p.30", why: "학교장추천(교과)은 검정고시 불가. 학생부종합(세움인재)·논술은 가능. 간호·상담심리학과 있음." },
+    { name: "서울여자대학교", url: doc("서울여자대학교"), pages: "p.12, p.31, p.47", why: "교과우수자는 국내 고교 졸업+학교장 추천. 학생부종합(바롬인재)은 검정고시 가능. 심리·인지과학학부 있음." },
+    { name: "을지대학교", url: doc("을지대학교"), pages: "p.30~36, p.44", why: "정원내 교과전형은 지원 자격상 어려움(정원외 기회균형만). 논술 전형은 검정고시 비교내신 적용. 간호학과 있음." },
+  ];
+
+  // 리포트 '학습 기록' 표에서 고졸 검정고시 과목별 점수 (과목별 최고점 줄, 없으면 모의가 아닌 줄의 최고점)
+  const COLMAP = { 국: "국어", 수: "수학", 영: "영어", 사: "사회", 과: "과학", 도: "도덕", 한: "한국사" };
+  function gedOf(r) {
+    const tb = arr(r && r.tables).find((t) => /검정/.test(t.title || "") && !/중졸/.test(t.title || ""));
+    if (!tb) return null;
+    const cols = arr(tb.columns).map((c) => COLMAP[String(c).trim()[0]] || "");
+    const best = arr(tb.rows).find((row) => String(row[0]).includes("최고점"));
+    const rows = best ? [best] : arr(tb.rows).filter((row) => !/모의|진단/.test(String(row[0])));
+    const out = {};
+    rows.forEach((row) => row.forEach((v, i) => { const s = cols[i], n = parseFloat(v); if (s && !isNaN(n)) out[s] = Math.max(out[s] ?? -1, n); }));
+    return Object.keys(out).length ? out : null;
+  }
+  function calc(u, ged, track) {
+    const c = u.conv;
+    const subjs = c.avg ? Object.keys(ged) : c.subj(track);
+    const miss = subjs.filter((s) => ged[s] == null);
+    const have = subjs.filter((s) => ged[s] != null);
+    if (!have.length) return null;
+    const fail = have.filter((s) => ged[s] < 60);
+    const avgRaw = have.reduce((a, s) => a + ged[s], 0) / have.length;
+    let res = { miss, fail, avgRaw };
+    if (c.avg) {
+      if (c.grade) { const g = band(c.grade, avgRaw); res.grade = g; res.txt = `평균 ${avgRaw.toFixed(1)}점 → ${g}등급`; res.eq = { g, txt: `${g}등급` }; }
+      if (c.total) { const [t, mx, txt] = c.total(avgRaw); res.score = t; res.max = mx; res.txt = `평균 ${avgRaw.toFixed(1)}점 → ${txt}`; }
+      return res;
+    }
+    const wt = c.wt(track);
+    let sw = 0, sv = 0, sg = 0;
+    have.forEach((s) => { const k = wt[s] ?? c.def ?? 1; sw += k; sv += k * band(c.tbl, ged[s]); if (c.grade) sg += k * band(c.grade, ged[s]); });
+    const a = sv / sw;
+    const [t, mx, txt] = c.total(a);
+    res.score = t; res.max = mx; res.txt = txt;
+    if (c.grade) { const g = sg / sw; res.eq = { g, txt: `평균 ${g.toFixed(2)}등급` }; }
+    else if (c.stu) res.eq = equiv(c.stu, a);
+    res.best = c.total(c.max)[0];
+    return res;
+  }
+
+  const trackOf = (t) => (t && t.field) || "";
+  function rank(list, t, r, weak) {
+    const goal = String((r && r.track && r.track.note) || "") + " " + String((r && r.goal) || "");
+    return list.map((x) => {
+      let key = x.res && x.res.eq ? x.res.eq.g : 9; // 학교 내신과 비교할 수 없는 대학은 뒤로
+      const why = [];
+      if (x.res && x.res.eq) why.push(`검정고시가 학교 내신 ${x.res.eq.txt} 정도로 계산`);
+      if (x.u.csatNone && weak) { key -= 1.5; why.push("수능최저 없음"); }
+      if (/거점|국립/.test(goal) && x.u.grp === "거점국립대") { key -= 0.5; why.push("진학 목표(국립대)와 맞음"); }
+      if (/수도권/.test(goal) && x.u.grp === "수도권") { key -= 0.5; why.push("진학 목표(수도권)와 맞음"); }
+      return { ...x, key, why };
+    }).sort((a, b) => a.key - b.key);
+  }
+
+  function section(t, r) {
+    if (!t || !/ged|alt_none/.test(t.path || "")) return "";
+    const ged = gedOf(r);
+    const M = window.SRM ? window.SRM.find(t.major) : null;
+    const nurse = M && M.k === "nurse";
+    const tr = trackOf(t) || (M ? M.field : "");
+    const weak = arr(r && r.subjects).filter((s) => s.level === "risk").length >= 2;
+    let list = UNIVS.map((u) => ({ u, res: ged ? calc(u, ged, tr) : null }));
+    if (nurse) list = list.filter((x) => x.u.nurse);
+    list = rank(list, t, r, weak);
+    const failAll0 = ged && Object.values(ged).some((v) => v < 60);
+    // 아직 검정고시 합격 전이면 '추천'을 붙이지 않는다 (환산 결과가 의미 없음)
+    const top = new Set(failAll0 || !ged ? [] : list.filter((x) => x.res && x.res.eq).slice(0, 3).map((x) => x.u.k));
+    const gedTxt = ged ? Object.entries(ged).map(([s, v]) => `${s} ${v}`).join(" · ") : "";
+    const failAll = ged && Object.values(ged).some((v) => v < 60);
+    const rows = list.map((x) => {
+      const u = x.u, rs = x.res;
+      const result = !rs ? "-" : `${esc(rs.txt)}${rs.eq && !/등급$/.test(rs.txt) ? `<br><b>학교 내신 ${esc(rs.eq.txt)}</b>` : ""}${rs.fail && rs.fail.length ? `<br><span class="lv-risk">60점 미만: ${esc(rs.fail.join("·"))}</span>` : ""}${rs.miss && rs.miss.length ? `<br><small class="mute">점수 없음: ${esc(rs.miss.join("·"))}</small>` : ""}`;
+      return `<tr${top.has(u.k) ? ' class="hl"' : ""}><th>${top.has(u.k) ? '<span class="tag sm">추천</span> ' : ""}${esc(u.name)}<br><small class="mute">${esc(u.grp)} · ${esc(u.where)}</small></th>
+        <td>${esc(u.jt)}<br><small class="mute">${esc(u.how)}</small>${u.warn ? `<br><small class="lv-risk">${esc(u.warn)}</small>` : ""}</td>
+        <td>${result}</td><td>${esc(u.csat)}</td><td>${u.nurse ? "간호학과 있음" : ""}${u.other ? `${u.nurse ? "<br>" : ""}<small>${esc(u.other)}</small>` : ""}${top.has(u.k) && x.why.length ? `<br><small class="mute">추천 이유: ${esc(x.why.join(", "))}</small>` : ""}</td>
+        <td class="tsrcc"><a href="${esc(u.url)}" target="_blank" rel="noopener">2027 수시 모집요강</a> ${esc(u.pages)}</td></tr>`;
+    }).join("");
+    const subjInputs = ["국어", "수학", "영어", "사회", "과학", "도덕", "한국사"].map((s) => `<label>${s}<input type="number" min="0" max="100" data-s="${s}" value="${ged && ged[s] != null ? ged[s] : ""}"></label>`).join("");
+    return `<h3>추천 대학과 검정고시 환산 점수</h3>
+      <p>${ged ? `이 학생 고졸 검정고시 점수(과목별 최고점): <b>${esc(gedTxt)}</b>` : "리포트에 고졸 검정고시 점수가 없어 환산하지 못했습니다. 아래 칸에 점수를 넣어 계산해 볼 수 있습니다."}${nurse ? " · 희망 학과가 간호학과라 간호학과가 있는 대학만 보여 줍니다." : ""}</p>
+      ${failAll ? `<p class="tnote lv-risk">아직 60점 미만 과목이 있습니다. 교과전형은 원서 접수 전에 검정고시에 합격해야 지원할 수 있습니다 (예: 충남대 요강 p.21 '원서접수 이전에 합격한 자에 한함'). 그래서 지금은 '추천'을 붙이지 않았습니다. 아래 '다른 점수로 계산해 보기'에 목표 점수를 넣어 보세요.</p>` : ""}
+      <div class="tw"><table class="ttab tuniv" data-track="${esc(tr)}" data-nurse="${nurse ? 1 : ""}"><thead><tr><th>대학</th><th>검정고시로 지원할 수 있는 교과전형 · 환산 방법</th><th>이 학생 환산</th><th>수능최저</th><th>학과</th><th>근거</th></tr></thead><tbody>${rows}</tbody></table></div>
+      <details class="ucalc noprint"><summary>다른 점수로 계산해 보기 (목표 점수 넣기)</summary><div class="ucin">${subjInputs}</div><div class="ucout"></div></details>
+      <p class="tnote"><b>교과전형에 검정고시로 지원할 수 없는 대학</b> (같은 2027학년도 요강 확인): ${NOT_OK.map((x) => `<a href="${esc(x.url)}" target="_blank" rel="noopener">${esc(x.name)}</a>(${esc(x.pages)}) — ${esc(x.why)}`).join(" / ")}</p>
+      <p class="tnote">환산 방법·수능최저는 각 대학 <b>2027학년도</b> 수시 모집요강 기준입니다(학생 목표 학년도 요강은 해마다 바뀌니 다시 확인). '이 학생 환산'은 요강의 산출식으로 계산한 값이고, '학교 내신 ○등급'은 같은 요강의 학교 내신 등급별 점수와 비교한 것입니다. <span class="tsrc d">리뉴젠 제안</span> '추천'은 환산 결과·수능최저 유무·진학 목표로 정한 참고용 순서이며 합격 가능성이 아닙니다. 확인한 대학만 넣었습니다(${UNIVS.length + NOT_OK.length}곳).</p>`;
+  }
+  // '다른 점수로 계산해 보기': 입력하면 대학별 결과 다시 계산
+  document.addEventListener("input", (e) => {
+    const box = e.target.closest && e.target.closest(".ucalc");
+    if (!box) return;
+    const tbl = box.previousElementSibling && box.previousElementSibling.querySelector("table.tuniv");
+    const tr = tbl ? tbl.dataset.track : "", nurse = tbl && tbl.dataset.nurse;
+    const ged = {};
+    box.querySelectorAll("input[data-s]").forEach((i) => { const v = parseFloat(i.value); if (!isNaN(v)) ged[i.dataset.s] = Math.max(0, Math.min(100, v)); });
+    const out = box.querySelector(".ucout");
+    if (!Object.keys(ged).length) { out.innerHTML = ""; return; }
+    const rows = UNIVS.filter((u) => !nurse || u.nurse).map((u) => { const rs = calc(u, ged, tr); return rs ? `<tr><th>${esc(u.name)}</th><td>${esc(rs.txt)}</td><td>${rs.eq && !/등급$/.test(rs.txt) ? "학교 내신 " + esc(rs.eq.txt) : ""}${rs.fail.length ? ` <span class="lv-risk">60점 미만: ${esc(rs.fail.join("·"))}</span>` : ""}</td></tr>` : ""; }).join("");
+    out.innerHTML = `<div class="tw"><table class="ttab"><tbody>${rows}</tbody></table></div>`;
+  });
+  function sources(t) {
+    if (!t || !/ged|alt_none/.test(t.path || "")) return [];
+    return UNIVS.map((u) => ({ title: `${u.name} 2027학년도 수시 모집요강 (검정고시 성적 반영 ${u.pages})`, url: u.url }));
+  }
+
+  window.SRU = { UNIVS, NOT_OK, gedOf, calc, section, sources };
+})();

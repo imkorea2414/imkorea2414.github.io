@@ -157,3 +157,31 @@ tr.xrow th,tr.xrow td{border-top:2px solid #b9c6c3}
 .tsrc.d{color:#7a5a00;background:#fff3d1}
 .tsub{display:grid;grid-template-columns:repeat(auto-fit,minmax(240px,1fr));gap:10px}
 .ttab th{white-space:nowrap}.ttab td{white-space:normal;text-align:left}.ttab td.tsrcc{font-size:13px;color:var(--mute)}
+/* 학과·관심 분야·커리큘럼·대학 환산 (v32) */
+.mute{color:var(--mute)}
+.tag.sm{font-size:12px;padding:1px 7px;margin-right:4px;vertical-align:1px}
+.schs{display:flex;flex-wrap:wrap;gap:6px}
+.sch{display:inline-block;border:1px solid var(--line);background:var(--card);border-radius:99px;padding:2px 12px;font-size:15px;white-space:nowrap}
+.sch small{font-size:12px;margin-left:2px}
+.sch.lv-risk{border-color:#f1cfc9;background:var(--redbg)}.sch.lv-good{border-color:#a9e2d8;background:#e5f7f3}
+.lv-risk{color:var(--red);font-weight:600}.lv-good{color:var(--teal);font-weight:600}
+span.lv-risk{font-size:12.5px}
+.ttab.tcur td,.ttab.tuniv td,.ttab.tcmp td{font-size:14px;min-width:120px;vertical-align:top}
+.ttab.tcur th,.ttab.tuniv th{white-space:normal;min-width:84px;text-align:left;vertical-align:top}
+.ttab.tuniv td:nth-child(2){min-width:220px}
+.ttab td.tged{background:#fff8e6}
+.ttab small{font-size:12px}
+.ucalc{margin:10px 0;border:1px solid var(--line);border-radius:10px;padding:8px 12px;background:var(--card)}
+.ucalc summary{cursor:pointer;font-weight:600;color:var(--teal)}
+.ucin{display:flex;flex-wrap:wrap;gap:8px;margin:10px 0}
+.ucin label{display:flex;flex-direction:column;font-size:13px;color:var(--mute)}
+.ucin input{width:72px;border:1px solid var(--line);border-radius:8px;padding:6px 8px;font-size:15px}
+/* 입력 화면 */
+.tr-hint{font-size:13.5px;margin-top:4px;line-height:1.7}.tr-hint .warn{color:var(--red);font-weight:600;margin-left:4px}
+.trint{display:flex;flex-wrap:wrap;gap:6px;margin:4px 0 8px}
+.trint label{border:1px solid var(--line);border-radius:99px;padding:4px 12px;cursor:pointer;font-size:14px;background:var(--card);user-select:none}
+.trint label.on{background:var(--teal);border-color:var(--teal);color:#fff}
+.trint input{position:absolute;opacity:0;pointer-events:none}
+.chipbtn{border:1px solid #a9e2d8;background:#e5f7f3;border-radius:99px;padding:2px 10px;font-size:13.5px;cursor:pointer;margin:2px 0}
+.chipbtn small{color:var(--mute)}
+@media print{.ucalc{display:none}}
