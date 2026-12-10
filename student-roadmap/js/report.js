@@ -109,8 +109,6 @@
       <div class="rm-head"><div class="rm-name">${esc(name)}${age ? `(${esc(age)})` : ""}</div><div class="rm-tags">${tags}</div>${p.note ? `<div class="rm-note">${esc(p.note)}</div>` : ""}</div>
       <div class="rm-body">
         <div class="rm-tl" style="height:${tlH}px">${tl}</div>
-        <div class="rm-lab"><span>신앙/선교</span></div><div class="rm-txt">${esc(p.faith || "-")}</div>
-        <div class="rm-lab"><span>생활</span></div><div class="rm-txt">${esc(p.life || "-")}</div>
         <div class="rm-lab"><span>학습</span></div><div></div>
         <div class="rm-sub">${subLab}</div><div class="rm-grid" style="height:${H}px">${sep}${blocks}</div>
       </div>
@@ -202,11 +200,10 @@
         <div class="box"><div class="lb">진로가치관</div>${esc(ap.values || "-")}</div>
         <div class="box"><div class="lb">관심 직업</div><div class="chips">${arr(ap.jobs).filter(Boolean).map((j) => `<span>${esc(j)}</span>`).join("") || "-"}</div></div></div>`);
     }
-    if (r.faith || r.life) h += sec("신앙/선교 · 생활", `<div class="grid2"><div class="box"><div class="lb">신앙/선교</div>${esc(r.faith || "-")}</div><div class="box"><div class="lb">생활</div>${esc(r.life || "-")}</div></div>`);
     if (arr(r.strengths).length || arr(r.needs).length) h += sec("현재 학습 상태 요약", `<div class="grid2"><div class="box"><div class="lb">강점</div>${li(r.strengths)}</div><div class="box red"><div class="lb">보완 필요</div>${li(r.needs)}</div></div>`);
     if (arr(r.analysis).length) h += sec("분석", `<ul class="ana">${arr(r.analysis).map((a) => `<li><b>${esc(a.head)}</b> ${esc(a.body)}</li>`).join("")}</ul>`);
     arr(r.plans).forEach((p, i) => {
-      h += sec(p.title || `진학 계획 ${i + 1}`, `${p.desc ? `<p>${esc(p.desc)}</p>` : ""}${roadmap({ ...p, faith: p.faith ?? r.faith, life: p.life ?? r.life }, name, age)}<h3>과목별 학습 로드맵</h3>${planTable(p)}`, "", "sec-plan");
+      h += sec(p.title || `진학 계획 ${i + 1}`, `${p.desc ? `<p>${esc(p.desc)}</p>` : ""}${roadmap(p, name, age)}<h3>과목별 학습 로드맵</h3>${planTable(p)}`, "", "sec-plan");
     });
     if (arr(r.tables).length) h += sec("학습 기록", arr(r.tables).map(table).join(""));
     const tr = r.trend;

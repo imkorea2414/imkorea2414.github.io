@@ -227,10 +227,6 @@
             ${ep.tags.map((t, i) => `<div class="row2">${input(`tags.${i}.tag`, t.tag, 'placeholder="국내입시 (수시)"')}${input(`tags.${i}.text`, t.text, 'placeholder="학생부교과 일반 (검정고시 + 수능최저)"')}${x("deltag", i)}</div>`).join("")}
             <button type="button" class="btn sm" data-act="addtag">+ 태그</button>
           </fieldset>
-          <fieldset><legend>신앙/선교 · 생활</legend>
-            <label class="f">신앙/선교</label>${input("faith", ep.faith)}
-            <label class="f">생활</label>${input("life", ep.life)}
-          </fieldset>
           <fieldset><legend>구간 <small>끝나는 달만 고르면 다음 구간이 이어집니다</small></legend>
             ${ep.segments.map((sg, i) => `<div class="row3"><span class="no">${i + 1}</span>${input(`segments.${i}.label`, sg.label, `placeholder="${esc(autoLabel(sg) || "이름")}"`)}<span class="from">${i === 0 ? `<select class="i sm" data-p="segments.0.from">${monthOpts(sg.from)}</select>` : esc(ymLabel(sg.from))}부터</span><select class="i sm" data-p="segments.${i}.to">${monthOpts(sg.to, sg.from)}</select><span>까지</span><button type="button" class="ib" data-act="delseg" data-i="${i}" aria-label="빼기">✕</button></div>`).join("")}
             <button type="button" class="btn sm" data-act="addseg">+ 다음 구간</button>

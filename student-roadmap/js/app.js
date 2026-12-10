@@ -9,8 +9,6 @@
   const FIELDS = [
     ["goal", "진학 목표", "예: 수시 학생부교과 일반 (검정고시 + 수능최저) / 학과 미정, 2028학년도 지원 예상", 2],
     ["career", "진로 적성", "흥미(예: R 현실형·C 관습형), 적성, 가치관, 관심 직업", 3],
-    ["faith", "신앙/선교", "예: 아침예배 및 평일·주일예배, 트리플스쿨 독서", 2],
-    ["life", "생활", "예: 시간바인더 관리, 공간 관리, 패밀리 리더 훈련", 2],
     ["records", "기타 기록·메모", "위 표에 넣기 어려운 기록 (상담 내용, 특이사항 등)", 3],
     ["plan", "현재 학습 계획", "시기별 수강 과목, 다음 검정고시 응시 과목 등 (그림 로드맵은 '로드맵 만들기'에서)", 4],
     ["memo", "담임 메모·요청 사항", "예: 수학 보완 계획을 자세히, 학부모 상담용으로 쉽게", 2],
@@ -118,7 +116,7 @@
       : `<div class="msg err">이 계정은 사용이 승인되지 않았습니다. 필요하면 관리자에게 문의해 주세요.</div>`;
     root.innerHTML = `<div class="login panel"><h1>승인 대기</h1><p class="note">${esc(u.email || "")}</p>${body}
       <div class="bar" style="margin-top:14px"><button class="btn pri" id="rf">새로고침</button><button class="btn" id="out">로그아웃</button></div>
-      <p class="note" style="margin-top:16px">학생 성적·생활 정보를 다루기 때문에 관리자가 확인한 계정만 쓸 수 있습니다.</p></div>`;
+      <p class="note" style="margin-top:16px">학생 성적 정보를 다루기 때문에 관리자가 확인한 계정만 쓸 수 있습니다.</p></div>`;
     document.getElementById("rf").onclick = () => route();
     const mb = document.getElementById("mycmb");
     if (mb) mb.onclick = async () => {
