@@ -1,5 +1,6 @@
 // 진로·진학 방향 (계열·학과·진학 경로) → 기본 공부법·활동·커리큘럼과 로드맵 탭 만들기
-// window.SRT = { PATHS, FIELDS, SRC, section(report), genPlan(track, student), keyOf(track), trackForm(...) }
+// window.SRT = { PATHS, FIELDS, SRC, section(report), genPlan(track, student), keyOf(track), formHTML, bindForm, readForm, ... }
+// 학과·관심 분야·관심 직업 자료는 majors.js(window.SRM), 대학별 검정고시 환산은 univs.js(window.SRU)
 // 원칙: 입시 사실은 모두 출처(자료·쪽)를 단다. 출처 없는 공부법·활동 추천은 '리뉴젠 제안'으로 표시한다.
 (function () {
   const esc = (v) => String(v ?? "").replace(/[&<>"']/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[c]));
@@ -18,6 +19,9 @@
     seoul: { title: "서울신문 · 검정고시 출신도 수시 지원 가능 (2025.10.10)", url: "https://m.seoul.co.kr/news/2025/10/10/20251010500141" },
   };
   const SHORT = { k29: "2029 대입전형기본사항", k29d: "2029 신·구 대조표", yrec: "청소년생활기록부 가이드북", yact: "역량기반 청소년활동 가이드북", moe28: "교육부 2028 대입개편", alt: "생활법령 대안학교", sen: "서울시교육청 편입학 FAQ", seoul: "서울신문 2025.10.10" };
+  // 학과별 권장과목 출처 (majors.js)
+  const MJ = window.SRM || null;
+  if (MJ) Object.entries(MJ.SRC).forEach(([k, v]) => { SRC[k] = { title: v.title, url: v.url }; SHORT[k] = v.short; });
   // f(글, "k29", "p.40") → 사실(출처 있음) / d(글) → 리뉴젠 제안
   const f = (t, s, p = "") => ({ t, s, p });
   const d = (t) => ({ t, s: "" });
@@ -123,28 +127,74 @@
       topics: ["관심 직업 3개 인터뷰·조사", "내가 잘하는 것과 좋아하는 것 목록"] },
   };
   const YEARS = () => { const y = new Date().getFullYear(); return Array.from({ length: 6 }, (_, k) => y + 1 + k); };
-  const keyOf = (t) => (t && t.path ? [t.path, t.field || "", (t.major || "").trim(), t.year || "", t.ged || ""].join("|") : "");
+  // 관심 분야는 고른 경우에만 키 끝에 붙인다 (예전에 만든 맞춤 내용의 키가 그대로 맞도록)
+  const keyOf = (t) => (t && t.path ? [t.path, t.field || "", (t.major || "").trim(), t.year || "", t.ged || ""].join("|") + (arr(t.interests).length ? "|" + arr(t.interests).join(",") : "") : "");
+  const MAX_INT = 3;
+  // '진로 적성' 칸에서 관심 직업 줄만 뽑기 (예: "관심 직업: 경찰관, 소방관")
+  const jobsFromCareer = (s) => { const m = /(?:관심|희망)\s*직업\s*[:：]\s*([^\n]+)/.exec(String(s || "")); return m ? m[1].trim() : ""; };
 
   // ── 입력 칸 (자료 입력 화면) ──
   function formHTML(t) {
     t = t || {};
     const opt = (list, cur) => list.map(([k, l]) => `<option value="${k}" ${k === cur ? "selected" : ""}>${esc(l)}</option>`).join("");
-    return `<p class="note" style="margin:4px 0 0">고르면 리포트에 '진로·진학 맞춤 학습'이 생기고, 로드맵 편집에서 이 방향으로 로드맵 탭을 만들 수 있습니다. 바꾸면 그날 밤 자동 작업이 이 학생 점수에 맞게 다듬습니다.</p>
+    const ints = arr(t.interests);
+    return `<p class="note" style="margin:4px 0 0">고르면 리포트에 '진로·진학 맞춤 학습'(학과별 공부 방향·학기별 커리큘럼 포함)이 생기고, 로드맵 편집에서 이 방향으로 로드맵 탭을 만들 수 있습니다. 바꾸면 그날 밤 자동 작업이 이 학생 점수에 맞게 다듬습니다.</p>
       <div class="grid3">
         <div><label class="f" for="tr_path">진학 경로</label><select class="i" id="tr_path"><option value="">선택 안 함</option>${opt(Object.entries(PATHS).map(([k, v]) => [k, v.name]), t.path)}</select></div>
         <div><label class="f" for="tr_field">계열</label><select class="i" id="tr_field"><option value="">선택</option>${opt(Object.entries(FIELDS).map(([k, v]) => [k, `${v.name} (${v.ex})`]), t.field)}</select></div>
-        <div><label class="f" for="tr_major">희망 학과 <small>몰라도 됨</small></label><input class="i" id="tr_major" value="${esc(t.major || "")}" placeholder="예: 컴퓨터공학과"></div>
+        <div><label class="f" for="tr_major">희망 학과 <small>몰라도 됨</small></label><input class="i" id="tr_major" list="tr_majors" autocomplete="off" value="${esc(t.major || "")}" placeholder="예: 간호학과">${MJ ? `<datalist id="tr_majors">${MJ.names().map((n) => `<option value="${esc(n)}"></option>`).join("")}</datalist>` : ""}<div class="tr-hint" id="tr_mhint"></div></div>
       </div>
+      ${MJ ? `<label class="f">관심 분야 <small>${MAX_INT}개까지, 학과를 아직 못 정했을 때 고르면 분야별로 비교해 보여 줍니다</small></label>
+      <div class="trint" id="tr_ints">${Object.entries(MJ.INTERESTS).map(([k, l]) => `<label class="${ints.includes(k) ? "on" : ""}"><input type="checkbox" value="${k}" ${ints.includes(k) ? "checked" : ""}>${esc(l)}</label>`).join("")}</div>
+      <label class="f" for="tr_jobs">관심 직업 <small>쉼표로 구분, 비우면 '진로 적성' 칸의 '관심 직업:' 줄을 씀</small></label><input class="i" id="tr_jobs" value="${esc(t.jobs || "")}" placeholder="예: 간호사, 응급구조사">
+      <div class="tr-hint" id="tr_jhint"></div>` : ""}
       <div class="grid3">
         <div><label class="f" for="tr_year">목표 입학 학년도</label><select class="i" id="tr_year"><option value="">선택</option>${opt(YEARS().map((y) => [String(y), `${y}학년도 (${y - 1}년 11월 수능)`]), String(t.year || ""))}</select></div>
         <div><label class="f" for="tr_ged">고졸 검정고시</label><select class="i" id="tr_ged">${opt([["", "모름"], ["done", "전 과목 합격"], ["part", "일부 과목 합격"], ["todo", "아직"], ["na", "해당 없음"]], t.ged || "")}</select></div>
         <div><label class="f" for="tr_note">메모 <small>선택</small></label><input class="i" id="tr_note" value="${esc(t.note || "")}" placeholder="예: 정시도 함께 고민 중"></div>
       </div>`;
   }
+  // 입력 화면에서 바로 보이는 도움말: 학과를 찾았는지, 관심 직업으로 찾은 학과 (누르면 희망 학과에 들어감)
+  function bindForm(box) {
+    if (!box || !MJ) return;
+    const $ = (id) => box.querySelector("#" + id) || document.getElementById(id);
+    const major = $("tr_major"), field = $("tr_field"), jobs = $("tr_jobs"), ints = $("tr_ints");
+    const career = document.getElementById("career");
+    const upMajor = () => {
+      const h = $("tr_mhint"); if (!h) return;
+      const v = major.value.trim(), m = MJ.find(v);
+      if (!v) { h.textContent = ""; return; }
+      if (!m) { h.innerHTML = `<span class="mute">학과 목록에 없어 계열 기본 내용으로 안내합니다.</span>`; return; }
+      const F = FIELDS[m.field];
+      h.innerHTML = `학과 맞춤 안내: <b>${esc(m.name)}</b> (${esc(F ? F.name : "")} 계열)${field.value && field.value !== m.field && field.value !== "undecided" ? ` <span class="warn">고른 계열과 다릅니다</span>` : ""}`;
+      if (!field.value || field.value === "undecided") field.value = m.field;
+    };
+    const upJobs = () => {
+      const h = $("tr_jhint"); if (!h) return;
+      const text = (jobs && jobs.value.trim()) || jobsFromCareer(career && career.value);
+      const hits = MJ.fromJobs(text).slice(0, 6);
+      h.innerHTML = hits.length ? `관심 직업으로 찾은 학과 (누르면 희망 학과에 넣음): ${hits.map((x) => `<button type="button" class="chipbtn" data-m="${esc(x.major.name)}">${esc(x.major.name)} <small>${esc(x.words.join("·"))}</small></button>`).join(" ")}` : text ? `<span class="mute">관심 직업과 이어지는 학과를 목록에서 찾지 못했습니다.</span>` : "";
+    };
+    major.addEventListener("input", upMajor);
+    if (jobs) jobs.addEventListener("input", upJobs);
+    if (career) career.addEventListener("input", upJobs);
+    box.addEventListener("click", (e) => { const b = e.target.closest(".chipbtn"); if (!b) return; major.value = b.dataset.m; upMajor(); });
+    if (ints) ints.addEventListener("change", (e) => {
+      const on = [...ints.querySelectorAll("input:checked")];
+      if (on.length > MAX_INT) e.target.checked = false;
+      ints.querySelectorAll("label").forEach((l) => l.classList.toggle("on", l.querySelector("input").checked));
+    });
+    upMajor(); upJobs();
+  }
   function readForm(prev) {
     const v = (id) => { const e = document.getElementById(id); return e ? e.value.trim() : ""; };
     const t = { path: v("tr_path"), field: v("tr_field"), major: v("tr_major"), year: v("tr_year") ? +v("tr_year") : "", ged: v("tr_ged"), note: v("tr_note") };
-    if (!t.path && !t.field && !t.major) return null;
+    const box = document.getElementById("tr_ints");
+    const ints = box ? [...box.querySelectorAll("input:checked")].map((x) => x.value).slice(0, MAX_INT) : arr(prev && prev.interests);
+    if (ints.length) t.interests = ints;
+    const jobs = (document.getElementById("tr_jobs") ? v("tr_jobs") : (prev && prev.jobs) || "") || jobsFromCareer(v("career"));
+    if (jobs) t.jobs = jobs;
+    if (!t.path && !t.field && !t.major && !ints.length && !jobs) return null;
     t.pending = !prev || keyOf(prev) !== keyOf(t) ? true : !!prev.pending;
     return t;
   }
@@ -165,36 +215,157 @@
     rows.push([exact ? "2029.1.2~5 중 3일 이상" : `${Y}년 1월 초`, "정시 원서 접수 (가·나·다군)", exact ? "k29 p.35" : "", exact ? "" : "2029학년도 기준 1월 첫 주, 해마다 확인"]);
     return `<div class="tw"><table class="ttab"><thead><tr><th>언제</th><th>할 일</th><th>근거</th></tr></thead><tbody>${rows.map(([a, b, s, n]) => { const [k, p] = (s || "").split(" "); return `<tr><th>${esc(a)}</th><td>${esc(b)}</td><td class="tsrcc">${s ? `${esc(SHORT[k] || k)} ${esc(p || "")}` : esc(n || "")}</td></tr>`; }).join("")}</tbody></table></div>`;
   }
+  // ── 학과·관심 분야·커리큘럼 ──
+  const ym2n = (ym) => { const [y, m] = ym.split("-").map(Number); return y * 12 + m - 1; };
+  const n2ym = (n) => `${Math.floor(n / 12)}-${pad((n % 12) + 1)}`;
+  const majorOf = (t) => (MJ && t && t.major ? MJ.find(t.major) : null);
+  // 리포트 '과목별 진단'의 수준 (risk 보완 / watch / good 강점)
+  const SUBJ_KEY = { "국어": "국어", "수학": "수학", "영어": "영어", "통합사회": "사회", "통합과학": "과학", "한국사": "한국사" };
+  function levelOf(r, subj) {
+    const k = SUBJ_KEY[subj] || subj;
+    const s = arr(r && r.subjects).find((x) => String(x.name || "").includes(k));
+    return s ? s.level : "";
+  }
+  const LVL = { risk: ["보완", "lv-risk"], good: ["강점", "lv-good"], watch: ["관찰", "lv-watch"] };
+  const subjChip = (r, s) => { const l = LVL[levelOf(r, s)]; return `<span class="sch${l ? " " + l[1] : ""}">${esc(s)}${l ? ` <small>${l[0]}</small>` : ""}</span>`; };
+  function majorBlock(t, r) {
+    if (!t.major) return "";
+    const m = majorOf(t);
+    if (!m) return `<p class="tnote">'${esc(t.major)}'은 학과 목록에 없어 계열 기본 내용으로 안내합니다. 밤 자동 작업이 학과에 맞게 다듬습니다.</p>`;
+    const F = FIELDS[m.field];
+    const diff = t.field && t.field !== "undecided" && t.field !== m.field ? `<p class="tnote">고른 계열(${esc((FIELDS[t.field] || {}).name || "")})과 이 학과의 계열(${esc(F ? F.name : "")})이 다릅니다. 진로 방향을 확인해 주세요.</p>` : "";
+    const univ = m.univ ? li([...m.univ, d("대학 권장과목은 고등학교에서 어떤 과목을 들었는지 보는 안내입니다. 검정고시생은 성적에 들어가지 않지만, 대학 공부에 바로 필요한 과목이라 수능 공부가 끝난 뒤 예습하고 면접·대체서식에서 '스스로 공부한 과목'으로 보여 줄 수 있습니다.")]) : `<p class="tnote">이 학과의 대학 권장과목은 아직 확인한 자료가 없습니다. 지원 대학 입학처나 '어디가'에서 확인하세요.</p>`;
+    return `<h3>희망 학과 맞춤: ${esc(m.name)}</h3>${diff}
+      <div class="box"><div class="lb">먼저 다질 과목 <small>(수능 기준, 옆 글씨는 리포트의 과목별 진단)</small></div><div class="schs">${m.core.map((s) => subjChip(r, s)).join("")}</div></div>
+      <div class="tsub" style="margin-top:10px"><div class="act"><b>공부 방향</b><ul>${m.dir.map((x) => `<li>${esc(x)}</li>`).join("")}</ul></div>
+      <div class="act"><b>탐구 주제·활동</b><ul>${[...m.topics.map((x) => "탐구: " + x), ...m.acts].map((x) => `<li>${esc(x)}</li>`).join("")}</ul></div></div>
+      <div class="lb" style="margin-top:10px">대학이 권장하는 고교 과목</div>${univ}
+      ${m.rel.length ? `<p class="tnote">비슷한 학과: ${m.rel.map(esc).join(" · ")}</p>` : ""}
+      <p class="tnote">${cite(d(""))} 공부 방향·탐구 주제·활동은 학과에 맞춘 리뉴젠 제안입니다.</p>`;
+  }
+  // 관심 분야 여러 개 → 분야별 학과와 먼저 다질 과목 비교
+  function interestBlock(t, r) {
+    const ints = arr(t.interests).filter((k) => MJ && MJ.INTERESTS[k]);
+    if (!ints.length) return "";
+    const rows = ints.map((k) => {
+      const ms = MJ.byInterest(k);
+      const cnt = {}; ms.forEach((m) => m.core.forEach((s, i) => (cnt[s] = (cnt[s] || 0) + (3 - Math.min(i, 2)))));
+      const core = Object.entries(cnt).sort((a, b) => b[1] - a[1]).slice(0, 3).map(([s]) => s);
+      const good = core.filter((s) => levelOf(r, s) === "good").length, risk = core.filter((s) => levelOf(r, s) === "risk").length;
+      const fit = !arr(r.subjects).length ? "-" : good > risk ? "지금 강점과 잘 맞음" : risk > good ? "보완할 과목이 많음" : "보통";
+      return `<tr><th>${esc(MJ.INTERESTS[k])}</th><td>${ms.slice(0, 5).map((m) => esc(m.name)).join(", ")}</td><td><div class="schs">${core.map((s) => subjChip(r, s)).join("")}</div></td><td>${esc(fit)}</td></tr>`;
+    }).join("");
+    return `<h3>관심 분야 비교</h3><div class="tw"><table class="ttab tcmp"><thead><tr><th>관심 분야</th><th>갈 수 있는 학과</th><th>먼저 다질 과목</th><th>이 학생 점수와</th></tr></thead><tbody>${rows}</tbody></table></div>
+      <p class="tnote">${cite(d(""))} 분야와 학과 짝짓기, '이 학생 점수와'는 리포트의 과목별 진단(보완·강점)으로 계산한 참고용입니다. 학과를 하나 고르면 위에 학과 맞춤 안내가 나옵니다.</p>`;
+  }
+  // 관심 직업 → 학과 후보
+  function jobsBlock(t, r) {
+    if (!MJ) return "";
+    const ap = r.aptitude || {};
+    const text = t.jobs || arr(ap.jobs).join(", ");
+    const hits = MJ.fromJobs(text).slice(0, 6);
+    if (!hits.length) return "";
+    const cur = majorOf(t);
+    return `<h3>관심 직업으로 찾은 학과</h3><ul class="tli">${hits.map((x) => `<li><b>${esc(x.major.name)}</b> <span class="mute">← ${esc(x.words.join(", "))}</span>${cur && cur.k === x.major.k ? ' <span class="tag sm">희망 학과</span>' : ""}</li>`).join("")}</ul>
+      <p class="tnote">${cite(d(""))} 관심 직업 '${esc(text)}'에서 찾았습니다. 직업과 학과 짝짓기는 참고용이니 학과 탐방·상담으로 확인하세요.</p>`;
+  }
+  // 학기별 커리큘럼: 지금부터 수능까지 (겨울 12~2월 / 1학기 3~7월 / 2학기 8~11월) + 수능 뒤
+  function curriculum(t, r) {
+    const P = PATHS[t.path], Y = +t.year;
+    if (!P || !Y) return "";
+    const m = majorOf(t), F = FIELDS[t.field] || FIELDS.undecided;
+    const core = m ? m.core : F.focus.map((s) => (s === "사회" ? "통합사회" : s === "과학" ? "통합과학" : s));
+    const now = new Date(), curN = now.getFullYear() * 12 + now.getMonth();
+    const csatN = ym2n(`${Y - 1}-11`);
+    if (curN > csatN) return "";
+    const pStart = (n) => { const y = Math.floor(n / 12), mo = (n % 12) + 1; if (mo === 12) return n; if (mo <= 2) return ym2n(`${y - 1}-12`); if (mo <= 7) return ym2n(`${y}-03`); return ym2n(`${y}-08`); };
+    const pEnd = (s) => { const mo = (s % 12) + 1; return s + (mo === 12 ? 2 : mo === 3 ? 4 : 3); };
+    const periods = [];
+    for (let s = pStart(curN); s <= csatN && periods.length < 12; s = pEnd(s) + 1) {
+      const e = Math.min(pEnd(s), csatN), mo = (s % 12) + 1, y = Math.floor(s / 12);
+      const label = mo === 12 ? `${y}.12~${y + 1}.2 겨울` : mo === 3 ? `${y}.3~7 1학기` : `${y}.8~${(e % 12) + 1} 2학기`;
+      periods.push({ s, e, label });
+    }
+    const needGed = (P.ged && t.ged !== "done" && t.ged !== "na");
+    let gedUntil = 0;
+    if (needGed) { const y0 = Math.floor(curN / 12); gedUntil = [`${y0}-04`, `${y0}-08`, `${y0 + 1}-04`, `${y0 + 1}-08`].map(ym2n).find((x) => x >= curN) || 0; gedUntil = Math.min(gedUntil, ym2n(`${Y - 1}-04`)); }
+    const T = {
+      "국어": { c: "비문학 하루 2지문 요약, 문학 개념어 정리", g: "학평 국어 기출 주 1회 80분", r: "실전 주 2회 80분, 6월 모의평가 분석", f: "실전 모의고사 주 2회, 약한 영역만 다시" },
+      "수학": { c: "대수 → 미적분Ⅰ → 확률과 통계 개념·기본 문제", g: "세 과목 기출, 틀린 문제 3일 뒤 다시", r: "100분 실전 주 1회 + 오답 정리", f: "실전 모의고사, 시간 배분 연습" },
+      "영어": { c: "단어 하루 30개, 긴 문장 끊어 읽기", g: "학평 영어 70분 월 2회, 유형별 오답", r: "실전 주 1회 + 듣기 17문항", f: "실전 모의고사, 틀린 유형만 다시" },
+      "탐구": { c: "통합사회·통합과학 개념 1회독, 한국사 연표", g: "두 과목 학평 기출 주 1회씩 (25문항 40분)", r: "실전 + 그래프·자료 해석 문항 집중", f: "실전 모의고사, 한국사 기출 회독" },
+    };
+    const star = (s) => (s === "탐구" ? core.some((c) => ["통합사회", "통합과학", "한국사"].includes(c)) : core.includes(s));
+    const risky = (s) => (s === "탐구" ? ["통합사회", "통합과학", "한국사"].some((c) => levelOf(r, c) === "risk") : levelOf(r, s) === "risk");
+    const cell = (s, ph) => `${star(s) ? "★ " : ""}${esc(T[s][ph])}${risky(s) && (ph === "c" || ph === "g") ? ` <span class="lv-risk">보완 1순위</span>` : ""}`;
+    const susi = P.susi && t.path !== "alt_cert";
+    const topic = m ? m.topics[0] : (F.topics || [])[0] || "";
+    let hadC = false; // 검정고시 집중 뒤 바로 기출로 넘어가지 않게, 개념 단계를 한 번은 거친다
+    const rows = periods.map((p) => {
+      let ph = p.e >= ym2n(`${Y - 1}-08`) ? "f" : p.s >= ym2n(`${Y - 1}-03`) ? "r" : p.s >= ym2n(`${Y - 2}-08`) ? "g" : "c";
+      const gedRow = needGed && p.s < gedUntil;
+      if (!gedRow && !P.school && ph === "g" && !hadC) ph = "c";
+      if (!gedRow && ph === "c") hadC = true;
+      let maj;
+      if (ph === "c") maj = `${m ? m.name + " " : "진로 "}탐색: 입문 책·영상${topic ? `, 탐구 주제 정하기 (예: ${topic})` : ""}`;
+      else if (ph === "g") maj = `탐구 활동 1개 3회기 이상 + 소감문${m ? ` (${m.acts[0]})` : ""}`;
+      else if (ph === "r") maj = susi ? "활동 마무리(8월 31일까지 기록), 지원 대학 6곳 표 (환산 방식·수능최저)" : "지원 대학 정리, 6월 모의평가로 목표 조정";
+      else maj = susi ? "9월 수시 원서, 대체서식·면접 준비" : "정시 지원 대학 정리";
+      if (susi && p.s <= ym2n(`${Y - 1}-02`) && p.e >= ym2n(`${Y - 1}-02`)) maj += ` · 꿈드림 등록 (${Y - 1}년 2월 28일까지)`;
+      if (gedRow) {
+        const ex = n2ym(gedUntil);
+        return `<tr><th>${esc(p.label)}</th><td colspan="4" class="tged">고졸 검정고시 집중 (${+ex.slice(0, 4)}년 ${+ex.slice(5)}월 시험${t.path === "ged_susi" ? ", 교과전형 환산을 생각해 높은 점수 목표" : ""})${core.length ? ` · 시험 뒤 ★ ${core.map(esc).join("·")}부터` : ""}</td><td>${esc(maj)}</td></tr>`;
+      }
+      if (P.school && ph !== "f") return `<tr><th>${esc(p.label)}</th><td colspan="4" class="tged">학교 수업·내신 (5등급제), 방학에 ★ ${core.map(esc).join("·")} 수능 개념 보충</td><td>${esc(maj)}</td></tr>`;
+      return `<tr><th>${esc(p.label)}</th>${["국어", "수학", "영어", "탐구"].map((s) => `<td>${cell(s, ph)}</td>`).join("")}<td>${esc(maj)}</td></tr>`;
+    });
+    rows.push(`<tr><th>${Y - 1}.12~${Y}.2 수능 뒤</th><td colspan="4" class="tged">${t.path === "ged_csat" || !susi ? "정시 원서 (1월 초) · " : "정시 원서(1월 초)와 수시 결과 확인 · "}${m && m.pre ? `대학 권장과목 예습: ${esc(m.pre)}` : "전공 입문서 1~2권 읽기, 영어 꾸준히"}</td><td>${susi ? "수시 면접·합격 발표" : "-"}</td></tr>`);
+    return `<h3>학기별 커리큘럼 <small class="mute">${esc(m ? m.name : F.name + " 계열")} · ${Y}학년도 목표</small></h3>
+      <div class="tw"><table class="ttab tcur"><thead><tr><th>시기</th><th>국어</th><th>수학</th><th>영어</th><th>사회·과학·한국사</th><th>${m ? "전공 준비" : "진로·서류"}</th></tr></thead><tbody>${rows.join("")}</tbody></table></div>
+      <p class="tnote">★ = ${esc(m ? m.name : F.name + " 계열")}에서 먼저 다질 과목(시간을 더 씀), '보완 1순위' = 과목별 진단에서 보완이 필요한 과목. 수능 수학 범위(대수·미적분Ⅰ·확률과 통계)는 ${cite(f("", "moe28"))} 기준이고, 시기별 공부 내용은 ${cite(d(""))}입니다. 리뉴젠 과정(고A·고B·고C)에 맞춰 고쳐 쓰세요.</p>`;
+  }
+
   function section(r) {
     const t = r && r.track;
-    if (!t || !t.path) return "";
+    if (!t) return "";
     const P = PATHS[t.path], F = FIELDS[t.field] || FIELDS.undecided;
-    if (!P) return "";
-    const mine = r.trackPlan && r.trackPlan.key === keyOf(t) ? r.trackPlan : null; // 밤 작업이 이 학생에 맞게 다듬은 내용
-    const head = `<div class="thd"><span class="tag">${esc(P.name)}</span><b>${esc(F.name)} 계열${t.major ? " · " + esc(t.major) : ""}</b>${t.year ? `<span class="tyr">${esc(t.year)}학년도 목표</span>` : ""}</div><p>${esc(P.desc)}</p>`;
-    const mySum = mine && mine.summary ? `<div class="box"><div class="lb">이 학생에게 맞춘 방향</div>${esc(mine.summary)}</div>` : t.pending ? `<p class="tnote">이 학생 점수에 맞춘 내용은 오늘 밤 자동 분석 뒤에 더해집니다. 아래는 계열·경로별 기본 내용입니다.</p>` : "";
+    if (!P && !t.major && !arr(t.interests).length && !t.jobs) return "";
+    const mine = P && r.trackPlan && r.trackPlan.key === keyOf(t) ? r.trackPlan : null; // 밤 작업이 이 학생에 맞게 다듬은 내용
+    const head = `<div class="thd">${P ? `<span class="tag">${esc(P.name)}</span>` : ""}<b>${esc(F.name)} 계열${t.major ? " · " + esc(t.major) : ""}</b>${t.year ? `<span class="tyr">${esc(t.year)}학년도 목표</span>` : ""}</div>${P ? `<p>${esc(P.desc)}</p>` : `<p class="tnote">진학 경로를 고르면 입시 사실·일정·학기별 커리큘럼이 함께 나옵니다.</p>`}`;
+    const mySum = mine && mine.summary ? `<div class="box"><div class="lb">이 학생에게 맞춘 방향</div>${esc(mine.summary)}</div>` : P && t.pending ? `<p class="tnote">이 학생 점수에 맞춘 내용은 오늘 밤 자동 분석 뒤에 더해집니다. 아래는 학과·계열·경로별 기본 내용입니다.</p>` : "";
     const methods = mine && arr(mine.subjects).length
       ? `<div class="tsub">${arr(mine.subjects).map((s) => `<div class="act"><b>${esc(s.name)}</b><ul>${arr(s.items).map((x) => `<li>${esc(x)}</li>`).join("")}</ul></div>`).join("")}</div>`
       : `<div class="tsub">${F.methods.map(([n, ...items]) => `<div class="act"><b>${esc(n)}</b><ul>${items.map((x) => `<li>${esc(x)}</li>`).join("")}</ul></div>`).join("")}</div><p class="tnote">${cite(d(""))} 공부 시간·횟수는 학생 상황에 맞게 조정하세요.</p>`;
     const acts = mine && arr(mine.activities).length ? mine.activities : F.acts;
     const actHTML = `<ul>${arr(acts).map((x) => `<li>${esc(x)}</li>`).join("")}</ul>${mine ? "" : `<p class="tnote">${cite(d(""))} 역량·영역 이름은 「역량기반 청소년활동 가이드북」 분류(7대 역량·9개 활동 영역, p.7~9·15)를 따랐고, 계열과 짝지은 것은 리뉴젠 제안입니다.</p>`}${F.topics ? `<div class="lb" style="margin-top:8px">탐구 주제 예시</div><ul>${F.topics.map((x) => `<li>${esc(x)}</li>`).join("")}</ul>` : ""}`;
     const cautions = [...arr(F.caution), ...arr(mine && mine.cautions).map((x) => (typeof x === "string" ? d(x) : x))];
+    const univ = window.SRU ? window.SRU.section(t, r) : "";
     return `${head}${mySum}
-      <h3>꼭 알아야 할 입시 사실</h3>${li(P.facts)}
+      ${majorBlock(t, r)}${interestBlock(t, r)}${jobsBlock(t, r)}
+      ${univ}
+      ${P ? `<h3>꼭 알아야 할 입시 사실</h3>${li(P.facts)}` : ""}
       ${cautions.length ? `<h3>이 계열에서 주의할 점</h3>${li(cautions)}` : ""}
-      <h3>주요 일정</h3>${schedule(t) || `<p class="tnote">목표 입학 학년도를 고르면 일정이 나옵니다.</p>`}
-      <h3>${esc(F.name)} 계열 공부법</h3>${methods}
+      ${P ? `<h3>주요 일정</h3>${schedule(t) || `<p class="tnote">목표 입학 학년도를 고르면 일정이 나옵니다.</p>`}` : ""}
+      ${P ? curriculum(t, r) || "" : ""}
+      <h3>${mine ? "이 학생 맞춤 공부법" : esc(F.name) + " 계열 공부법"}</h3>${methods}
       <h3>활동·서류 준비</h3>${actHTML}
-      <h3>이 경로에서 할 일</h3>${li(P.todo)}
+      ${P ? `<h3>이 경로에서 할 일</h3>${li(P.todo)}` : ""}
       <p class="tnote">입시 사실은 출처 자료의 해당 학년도 기준입니다. 대학별 세부 내용(환산 방식, 대체서식, 수능 최저)은 지원 대학 모집요강에서 꼭 확인하세요.</p>`;
   }
   function sources(r) {
     const t = r && r.track;
-    if (!t || !PATHS[t.path]) return [];
-    const used = new Set([...PATHS[t.path].facts, ...arr((FIELDS[t.field] || {}).caution)].map((x) => x.s).filter(Boolean));
-    if (t.year) { used.add("k29"); if (PATHS[t.path].susi) used.add("yrec"); }
+    if (!t) return [];
+    const used = new Set();
+    if (PATHS[t.path]) {
+      [...PATHS[t.path].facts, ...arr((FIELDS[t.field] || {}).caution)].forEach((x) => x.s && used.add(x.s));
+      if (t.year) { used.add("k29"); used.add("moe28"); if (PATHS[t.path].susi) used.add("yrec"); }
+    }
+    const m = majorOf(t);
+    if (m && m.univ) m.univ.forEach((x) => x.s && used.add(x.s));
     used.add("yact");
-    return [...used].map((k) => SRC[k]);
+    const out = [...used].map((k) => SRC[k]).filter(Boolean);
+    if (window.SRU) window.SRU.sources(t, r).forEach((x) => { if (!out.some((y) => y.title === x.title)) out.push(x); });
+    return out;
   }
 
   // ── 로드맵 탭 만들기 ──
@@ -222,7 +393,9 @@
     if (P.susi && t.path !== "alt_cert") extras.push("서류·활동");
     if (P.alt) extras.push("대안학교 과정");
     const blocks = [];
-    const focus = (s) => F.focus.includes(s);
+    const mj = majorOf(t);
+    const focusList = mj ? mj.core.map((s) => (s === "통합사회" ? "사회" : s === "통합과학" ? "과학" : s)) : F.focus;
+    const focus = (s) => focusList.includes(s);
     segs.forEach((g, i) => {
       if (needGed && g.from < gedUntil) { blocks.push({ seg: i, subject: "*", text: `고졸 검정고시 집중 (${gedUntil.slice(0, 4)}년 ${+gedUntil.slice(5)}월 시험${t.path === "ged_susi" ? ", 높은 점수 목표" : ""})`, level: "focus" }); }
       else if (P.school && g.from < schoolStart) { blocks.push({ seg: i, subject: "*", text: "복학 준비: 복학 학년 교과 진도 따라잡기", level: "base" }); }
@@ -238,7 +411,7 @@
           blocks.push({ seg: i, subject: s, text, level });
         });
       }
-      if (extras.includes("서류·활동")) blocks.push({ seg: i, subject: "서류·활동", text: g.to <= `${Y - 1}-08` ? "꿈드림 프로그램·소감문" : "원서·면접 준비", level: "act" });
+      if (extras.includes("서류·활동")) blocks.push({ seg: i, subject: "서류·활동", text: g.to <= `${Y - 1}-08` ? (mj ? `${mj.name} 탐구·꿈드림 프로그램·소감문` : "꿈드림 프로그램·소감문") : "원서·면접 준비", level: "act" });
       if (extras.includes("대안학교 과정")) blocks.push({ seg: i, subject: "대안학교 과정", text: `${F.name} 계열 프로젝트·탐구`, level: "act" });
     });
     // 같은 내용이 이어진 칸은 하나로 합친다
@@ -262,5 +435,5 @@
     };
   }
 
-  window.SRT = { PATHS, FIELDS, SRC, keyOf, formHTML, readForm, section, sources, genPlan };
+  window.SRT = { PATHS, FIELDS, SRC, keyOf, formHTML, bindForm, readForm, section, sources, genPlan, majorOf, levelOf };
 })();
