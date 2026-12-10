@@ -3,7 +3,7 @@
   const esc = (v) => String(v ?? "").replace(/[&<>"']/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[c]));
   const arr = (v) => (Array.isArray(v) ? v : []);
   const COLORS = ["#2f6fbf", "#d0483f", "#0b6e69", "#8a5cc7", "#e0a030", "#3a9a5b", "#c2549b"];
-  const LV = { focus: "검정고시 집중", base: "기초 과정", ma: "중A", mb: "중B", a: "고A", b: "고B", c: "고C·수능", toeic: "토익·어학원", self: "개별학습", gap: "계획 없음" };
+  const LV = { focus: "검정고시 집중", base: "기초 과정", ma: "중A", mb: "중B", a: "고A", b: "고B", c: "고C·수능", toeic: "토익·어학원", self: "개별학습", act: "활동·서류", gap: "계획 없음" };
   // 범례에 늘 보이는 색 (토익·개별학습은 로드맵에 쓴 경우에만 범례에 나온다)
   const LV_BASE = ["focus", "base", "ma", "mb", "a", "b", "c", "gap"];
   // 따로 하는 학습 줄 (예: 개별학습 — 기탄수학). '전 과목 묶음' 막대가 덮지 않는다.
@@ -218,7 +218,11 @@
     if (arr(r.context).length) h += sec("입시 변화와 이 학생에게 주는 의미", `<ul class="ana">${arr(r.context).map((a) => `<li><b>${esc(a.head)}</b> ${esc(a.body)}</li>`).join("")}</ul>`);
     if (arr(r.actions).length) h += sec("보완 실행 계획", `<div class="acts">${arr(r.actions).map((a) => `<div class="act"><div class="w">${esc(a.when)}</div><b>${esc(a.title)}</b>${li(a.items)}</div>`).join("")}</div>`);
     if (opts.internal && arr(r.checks).length) h += sec("확인이 필요한 부분", `<ol class="checks">${arr(r.checks).map((c) => `<li><b>${esc(c.title)}</b>: ${esc(c.body)}</li>`).join("")}</ol>`, `<span class="int">선생님만 보임</span>`);
-    if (arr(r.sources).length) h += sec("참고 자료", `<ol class="srcs">${arr(r.sources).map((x) => `<li>${/^https?:\/\//.test(x.url || "") ? `<a href="${esc(x.url)}" target="_blank" rel="noopener">${esc(x.title)}</a>` : esc(x.title)}${x.note ? ` <span class="note">${esc(x.note)}</span>` : ""}</li>`).join("")}</ol>`);
+    // 진로·진학 맞춤 학습 (계열·경로를 고른 경우)
+    { const tr = window.SRT ? window.SRT.section(r) : ""; if (tr) h += sec("진로·진학 맞춤 학습", tr, "", "sec-track"); }
+    const srcs = arr(r.sources).slice();
+    if (window.SRT) window.SRT.sources(r).forEach((x) => { if (!srcs.some((y) => y.title === x.title)) srcs.splice(Math.max(0, srcs.length - (srcs.length && !srcs[srcs.length - 1].url ? 1 : 0)), 0, x); });
+    if (srcs.length) h += sec("참고 자료", `<ol class="srcs">${srcs.map((x) => `<li>${/^https?:\/\//.test(x.url || "") ? `<a href="${esc(x.url)}" target="_blank" rel="noopener">${esc(x.title)}</a>` : esc(x.title)}${x.note ? ` <span class="note">${esc(x.note)}</span>` : ""}</li>`).join("")}</ol>`);
     h += `<p class="foot">리뉴젠 로드맵 · 입력 자료를 바탕으로 담임이 정리한 자료입니다.</p>`;
     el.innerHTML = `<div class="rp">${h}</div>`;
     if (tr) drawTrend(el.querySelector("[data-trend]"), tr);

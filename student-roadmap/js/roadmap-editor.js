@@ -2,7 +2,7 @@
 // window.SRE.open({ el, sb, student, onDone(msg), onCancel })
 (function () {
   const { esc } = window.SR;
-  const LEVELS = [["a", "고A"], ["b", "고B"], ["c", "고C·수능"], ["ma", "중A"], ["mb", "중B"], ["base", "기초 과정"], ["focus", "검정고시 집중"], ["toeic", "토익·어학원 집중"], ["self", "개별학습"], ["gap", "계획 없음"]];
+  const LEVELS = [["a", "고A"], ["b", "고B"], ["c", "고C·수능"], ["ma", "중A"], ["mb", "중B"], ["base", "기초 과정"], ["focus", "검정고시 집중"], ["toeic", "토익·어학원 집중"], ["self", "개별학습"], ["act", "활동·서류"], ["gap", "계획 없음"]];
   const DEF_SUBJ = ["국어", "수학", "영어", "과학", "사회"];
   const arr = (v) => (Array.isArray(v) ? v : []);
   const pad = (n) => String(n).padStart(2, "0");
@@ -272,7 +272,7 @@
         <div class="tabs">${tabs}</div>
         ${body}
         <div class="newbox"><b>새 로드맵 추가</b>
-          <div class="bar"><button type="button" class="btn" data-act="new">기본 틀로 시작</button>${ep ? `<button type="button" class="btn" data-act="dup">이 로드맵 복제</button>` : ""}
+          <div class="bar"><button type="button" class="btn" data-act="new">기본 틀로 시작</button>${window.SRT ? `<button type="button" class="btn" data-act="track">진학 경로로 만들기</button>` : ""}${ep ? `<button type="button" class="btn" data-act="dup">이 로드맵 복제</button>` : ""}
           <select class="i sm" id="from" style="max-width:280px"><option value="">다른 학생 로드맵 복사…</option>${(E.others || []).map((o, k) => `<option value="${k}">${esc(o.label)}</option>`).join("")}</select>
           ${ep ? `<span style="flex:1"></span><button type="button" class="btn warn" data-act="delplan">이 로드맵 삭제</button>` : ""}</div>
         </div></div>`;
@@ -375,6 +375,14 @@
         const j = a === "up" ? i - 1 : i + 1;
         if (j < 0 || j >= n()) return;
         reshape((ep) => { const sw = (arr2) => { [arr2[i], arr2[j]] = [arr2[j], arr2[i]]; }; sw(ep.segments); sw(ep.stars); rowsOf(ep).forEach((s) => sw(ep.cells[s])); });
+      }
+      else if (a === "track") {
+        const t = (student.input && student.input.track) || (report && report.track);
+        if (!t || !t.path) { E.note = "먼저 '입력 자료 보기·수정'에서 진로·진학 방향(진학 경로·계열·목표 학년도)을 골라 저장하세요."; E.err = true; render(); return; }
+        const p = window.SRT.genPlan(t, student);
+        const ep = toEdit(p); ep.curMode = "auto";
+        ep.faith = (report && report.faith) || (student.input && student.input.faith) || ""; ep.life = (report && report.life) || (student.input && student.input.life) || "";
+        E.eps.push(ep); E.i = E.eps.length - 1; E.dirty = true; E.note = "진학 경로로 로드맵 기본 틀을 만들었습니다. 학생에 맞게 고친 뒤 저장하세요."; E.err = false; render();
       }
       else if (a === "new") { E.eps.push(toEdit(blank(student, report))); E.i = E.eps.length - 1; E.dirty = true; E.note = "기본 틀을 넣었습니다. 구간·시험·과목 칸을 이 학생에 맞게 채우세요."; E.err = false; render(); }
       else if (a === "dup") { const c = clone(curEp()); c.title = (c.title || "계획") + " (복사본)"; E.eps.push(c); E.i = E.eps.length - 1; E.dirty = true; render(); }

@@ -251,6 +251,7 @@
       <label class="f" for="sdrive">구글 드라이브 자료 폴더</label><input class="i" id="sdrive" type="url" placeholder="https://drive.google.com/drive/folders/... (학생 이름 폴더 주소)" value="${esc(((c && c.input) || {}).drive || "")}">
       <p class="note" style="margin:4px 0 0">드라이브 '리뉴젠 학생 로드맵 자료' 폴더 안의 이 학생 폴더 주소를 붙여 넣으면 리포트 위에 바로가기 버튼이 생깁니다.</p>
       ${FIELDS.slice(0, 4).map(fieldHTML).join("")}
+      <h2 class="fh">진로·진학 방향</h2><div id="trbox">${window.SRT ? window.SRT.formHTML(inp.track) : ""}</div>
       <h2 class="fh">성적 기록</h2><div id="scbox"></div>
       <h2 class="fh">모의고사 문항 기록</h2><div id="exbox"></div>
       ${FIELDS.slice(4).map(fieldHTML).join("")}
@@ -274,6 +275,7 @@
     // 폼에 없는 값(밤 작업이 넣은 기록 등)은 그대로 두고 폼 칸만 덮어쓴다
     const input = { ...((S.cur && S.cur.input) || {}) }; FIELDS.forEach(([k]) => (input[k] = v(k)));
     input.drive = safeUrl(v("sdrive"));
+    if (window.SRT) { const tr = window.SRT.readForm(input.track); if (tr) input.track = tr; else delete input.track; }
     return { name: v("name"), age: v("age") ? +v("age") : null, entered: v("entered") || null, community: v("scm") || null, input };
   }
 
@@ -290,6 +292,8 @@
     let rep = null;
     if (window.SRS.hasData(row.input.scores) || (had && had.tables)) rep = window.SRS.mergeIntoReport(base, row.input.scores);
     if (row.input.exams || (had && had.diag)) rep = window.SRX.mergeIntoReport(rep || base, row.input.exams || []);
+    // 진로·진학 방향은 공유 화면에서도 보이도록 리포트에도 넣는다
+    if (row.input.track || (had && had.track)) { rep = rep || JSON.parse(JSON.stringify(base)); if (row.input.track) { const { pending, ...tr } = row.input.track; rep.track = tr; } else delete rep.track; }
     if (rep) {
       row.report = rep;
       if (!S.cur || !S.cur.analyzed_at) row.analyzed_at = new Date().toISOString();

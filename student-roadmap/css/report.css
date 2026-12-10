@@ -148,3 +148,12 @@ tr.xrow th,tr.xrow td{border-top:2px solid #b9c6c3}
 .erc{display:inline-block;font-size:12px;font-weight:700;color:var(--c);border:1.5px solid var(--c);border-radius:999px;padding:0 8px;white-space:nowrap}
 @media print{.ex{break-inside:avoid}}
 .exdt{font-size:13px;color:var(--mute)}
+/* 진로·진학 맞춤 학습 */
+.lv-act{background:#cfe3ff;color:#1d3f73}
+.thd{display:flex;flex-wrap:wrap;align-items:baseline;gap:8px 12px;margin-bottom:4px}.thd b{font-size:18px}
+.tyr{font-size:13px;color:var(--mute)}
+.tli{margin:0;padding-left:20px}.tli li{margin:3px 0}
+.tsrc{display:inline-block;font-size:11.5px;color:var(--teal);background:var(--tint);border-radius:6px;padding:0 6px;margin-left:2px;white-space:nowrap;vertical-align:1px}
+.tsrc.d{color:#7a5a00;background:#fff3d1}
+.tsub{display:grid;grid-template-columns:repeat(auto-fit,minmax(240px,1fr));gap:10px}
+.ttab th{white-space:nowrap}.ttab td{white-space:normal;text-align:left}.ttab td.tsrcc{font-size:13px;color:var(--mute)}
