@@ -4,7 +4,7 @@
   const sb = supabase.createClient(window.SR_CONFIG.url, window.SR_CONFIG.key);
   const root = document.getElementById("root");
   const S = { session: null, list: [], cur: null, busy: false, q: "" };
-  const DRIVE_ROOT = "https://drive.google.com/drive/folders/13kZ4XJHfpE7zaHwIT6BMCsCGkAkw3rYX";
+  const DRIVE_ROOT = "https://drive.google.com/drive/folders/1lIVviejZ0j4HekMLSpArrz9njF-8accp";
   const safeUrl = (u) => (/^https:\/\//.test(u || "") ? u : "");
   const FIELDS = [
     ["goal", "진학 목표", "예: 수시 학생부교과 일반 (검정고시 + 수능최저) / 학과 미정, 2028학년도 지원 예상", 2],
