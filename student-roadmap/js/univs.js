@@ -1,5 +1,5 @@
 // 대학별 검정고시 성적 환산 (2027학년도 수시 모집요강에서 확인한 대학만) → 학생 점수로 환산 결과·추천 순서
-// window.SRU = { UNIVS, NOT_OK, gedOf(report), calc(univ, ged, track), section(track, report), sources(track, report) }
+// window.SRU = { UNIVS, NOT_OK, EXCLUDE, gedOf(report), calc(univ, ged, track), section(track, report), sources(track, report) }
 // 원칙: 환산표·산출식·수능최저는 모두 모집요강(쪽수)에서 확인한 것만 넣는다. 추천 순서는 '리뉴젠 제안'(참고용, 합격 가능성 아님).
 (function () {
   const esc = (v) => String(v ?? "").replace(/[&<>"']/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[c]));
@@ -21,6 +21,9 @@
   const w = (o) => o; // 가중치 표기용
 
   // conv: { subj(track) → 반영 과목, wt(track) → 가중치, tbl, total(avg) → [점수, 만점, 글], stu: 학생 등급별 점수(같은 척도) }
+  // 리뉴젠 기준으로 추천·안내에서 빼는 대학 (이름만 넣으면 추천 표·안내 문장·참고 자료에서 빠짐. 화면에 이유는 적지 않음)
+  const EXCLUDE = ["대진대학교", "삼육대학교"];
+  const keep = (x) => !EXCLUDE.includes(x.name);
   const UNIVS = [
     { k: "cnu", name: "충남대학교", hosp: { own: true, names: "충남대학교병원(대전)·세종충남대학교병원", partners: "", url: "", src: "" }, grp: "거점국립대", where: "대전", jt: "학생부교과(일반전형)", url: doc("충남대학교"), pages: "p.18~21, p.90",
       nurse: true, csat: "있음: 인문·사회·간호 등 국·영·수·탐(1) 중 3개 합 12, 자연·공과 3개 합 12 (수학과·정보통계는 수학 필수)", csatNone: false,
@@ -66,10 +69,6 @@
       nurse: false, other: "간호학과 없음. 신학·기독교교육상담·사회복지학과 있음", csat: "없음", csatNone: true,
       how: "검정고시 전 과목 평균점수 → 비교내신 등급(99점 넘으면 1등급 … 64점 이하 9등급). 학생부교과 100%.",
       conv: { avg: true, grade: [[99.01, 1], [98.01, 2], [96.01, 3], [90.01, 4], [84.01, 5], [77.01, 6], [70.01, 7], [64.01, 8], [0, 9]] } },
-    { k: "daejin", name: "대진대학교", hosp: { own: false, names: "", note: "(의과대학·부속병원 없음, 실습은 협력병원)", partners: "분당제생병원(대진의료재단 — 같은 계열이지만 학교법인 소속 아님)·경희의료원·강동경희대병원·의정부성모병원·일산병원", url: "https://www.incheonilbo.com/news/articleView.html?idxno=1083893", src: "인천일보 기사" }, grp: "수도권", where: "경기 포천", jt: "학생부교과(학생부우수자전형)", url: doc("대진대학교"), pages: "p.17, p.47~49",
-      nurse: true, other: "아동학·사회복지학과 있음", csat: "없음", csatNone: true,
-      how: "검정고시 전 과목 평균 → 등급(95.6점 이상 3등급, 84점 이상 4등급 …). 학생부 70% + 면접 30%.",
-      conv: { avg: true, grade: [[95.6, 3], [84, 4], [76, 5], [69.2, 6], [64.4, 7], [61.6, 8], [0, 9]] } },
     { k: "hansei", name: "한세대학교", hosp: { own: false, names: "", note: "(의과대학·부속병원 없음, 실습은 협력병원)", partners: "한림대학교성심병원(2023년 간호학과 실습 협정)", url: "https://www.joongangenews.com/news/articleView.html?idxno=462603", src: "중앙이코노미뉴스 2025.11.05" }, grp: "수도권", where: "경기 군포", jt: "학생부교과(면접우수자전형)", url: doc("한세대학교"), pages: "p.23, p.26",
       nurse: true, csat: "없음", csatNone: true,
       how: "검정고시 합격 평균점수 × 0.95를 학생부 점수로 씀 (만점이어도 95%). 학생부교과 60% + 면접 40%.",
@@ -78,7 +77,7 @@
       nurse: true, other: "상담심리학과(사회과학대학 통합 모집) 있음", csat: "없음", csatNone: true,
       how: "검정고시 취득점수 × 0.99로 환산 (과목별인지 평균인지 요강에 명시 없음 — 평균으로 계산). 학생부 60% + 면접 40%.", warn: "요강 표지에 다른 학년도 문구가 섞여 있어 입학처 최종본 확인 필요",
       conv: { avg: true, total: (a) => [a * 0.99 * 6, 600, `학생부 ${(a * 0.99 * 6).toFixed(2)} / 600점`] } },
-  ];
+  ].filter(keep);
   // 간호학과 자대병원 (대학 부속·소속 병원, 국립대는 국립대학병원). 확인한 것만, 출처 링크.
   function hospTxt(h) {
     if (!h) return "";
@@ -92,10 +91,9 @@
     { name: "경북대학교", hosp: { own: true, names: "경북대학교병원·칠곡경북대학교병원", partners: "", url: "https://knu.ac.kr/wbbs/wbbs/bbs/btin/viewBtin.action?bbs_cde=28&btin.bbs_cde=28&btin.doc_no=1336739&btin.appl_no=000000&btin.page=1&btin.search_type=&btin.search_text=&popupDeco=&btin.note_div=row&menu_idx=166", src: "경북대 공지" }, url: doc("경북대학교"), pages: "p.4, p.25~27, p.89", why: "교과우수자·지역인재는 검정고시 불가(사회통합전형만 가능). 학생부종합(일반학생)은 대체서식으로 지원 가능." },
     { name: "부산대학교", hosp: { own: true, names: "부산대학교병원·양산부산대학교병원", partners: "", url: "https://nursing.pusan.ac.kr/bbs/nursing/1342/1416878/download.do", src: "부산대 간호학과 대학생활안내 2023" }, url: "https://go.pusan.ac.kr/down/mojib/RF(0)_2607079150.pdf", pages: "p.7, p.28, p.34", why: "학생부교과·학생부종합(일반) 모두 국내 고교 3개 학기 이상 성적이 있어야 함. 논술·실기 등은 가능." },
     { name: "가천대학교", hosp: { own: null, names: "가천대 길병원(길의료재단 운영, 같은 가천길 계열)", partners: "", url: "https://ko.wikipedia.org/wiki/%EA%B0%80%EC%B2%9C%EB%8C%80_%EA%B8%B8%EB%B3%91%EC%9B%90", src: "위키백과" }, url: `${CDN}가천대학교/가천대학교_2027학년도_수시모집요강.PDF`, pages: "p.86", why: "검정고시 출신은 실기우수자 전형만 지원 가능(교과 불가). 간호·심리학과 있음." },
-    { name: "삼육대학교", hosp: { own: null, names: "삼육서울병원(주요 실습장, 2014년 대학과 업무협약을 맺은 별도 기관)", partners: "삼성서울병원·서울아산병원·상계백병원", url: "https://www.syu.ac.kr/nursing/department-introduction/major-introduction/department-introduction/", src: "삼육대 간호학과 소개" }, url: doc("삼육대학교"), pages: "p.11, p.30", why: "학교장추천(교과)은 검정고시 불가. 학생부종합(세움인재)·논술은 가능. 간호·상담심리학과 있음." },
     { name: "서울여자대학교", url: doc("서울여자대학교"), pages: "p.12, p.31, p.47", why: "교과우수자는 국내 고교 졸업+학교장 추천. 학생부종합(바롬인재)은 검정고시 가능. 심리·인지과학학부 있음." },
     { name: "을지대학교", hosp: { own: true, names: "대전·노원·의정부 을지대학교병원", partners: "", url: "https://encykorea.aks.ac.kr/Article/E0042974", src: "한국민족문화대백과" }, url: doc("을지대학교"), pages: "p.30~36, p.44", why: "정원내 교과전형은 지원 자격상 어려움(정원외 기회균형만). 논술 전형은 검정고시 비교내신 적용. 간호학과 있음." },
-  ];
+  ].filter(keep);
 
   // 리포트 '학습 기록' 표에서 고졸 검정고시 과목별 점수 (과목별 최고점 줄, 없으면 모의가 아닌 줄의 최고점)
   const COLMAP = { 국: "국어", 수: "수학", 영: "영어", 사: "사회", 과: "과학", 도: "도덕", 한: "한국사" };
@@ -199,5 +197,5 @@
     return UNIVS.map((u) => ({ title: `${u.name} 2027학년도 수시 모집요강 (검정고시 성적 반영 ${u.pages})`, url: u.url }));
   }
 
-  window.SRU = { UNIVS, NOT_OK, gedOf, calc, section, sources };
+  window.SRU = { UNIVS, NOT_OK, EXCLUDE, gedOf, calc, section, sources };
 })();
