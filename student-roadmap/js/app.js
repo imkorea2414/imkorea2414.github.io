@@ -139,78 +139,54 @@
   }
   const OWNER = (m) => (m.email || "").toLowerCase() === "yhkun77@gmail.com";
 
-  // ── 점수 입력 링크 (학생이 링크로 점수 입력 → 그 학생 모의고사 표·리포트에 바로 기록) ──
+  // ── 점수 입력 링크 (학생마다 상시 링크 하나: 시험을 볼 때마다 학생이 시험·날짜·점수·틀린 문항을 넣으면 그 학생 모의고사 표·문항 진단에 바로 기록) ──
   const scoreUrl = (t) => new URL("score.html?t=" + encodeURIComponent(t), location.href.split("#")[0]).href;
-  const SUBJ0 = ["국어", "수학", "영어", "사회", "과학", "한국사"];
+  const SJ = ["국어", "수학", "영어", "사회", "과학", "한국사"];
   const cell = (v) => { if (v && v.grade === "미응시") return "미응시"; const c = !v ? "" : v.raw && v.grade ? `${v.raw} (${v.grade}등급)` : v.raw || (v.grade ? v.grade + "등급" : ""); const w = v && Array.isArray(v.wrong) && v.wrong.length ? ` · 틀림 ${v.wrong.join(",")}` : ""; return (c && v.pick ? `${v.pick} ${c}` : c) + w; };
-  async function scoreLinksView(rid = null, note = "", err = false) {
+  async function scoreLinksView(note = "", err = false) {
     S.cur = null; history.replaceState(null, "", location.pathname); renderList();
     const main = document.getElementById("main");
-    const { data: rounds, error } = await sb.from("sr_score_rounds").select("*").order("created_at", { ascending: false });
+    const vis = S.list.filter((x) => !S.cf || (S.cf === "-" ? !x.community : x.community === S.cf)).slice().sort((a, b) => a.name.localeCompare(b.name, "ko"));
+    const [{ data: links, error }, { data: ents }] = await Promise.all([
+      sb.from("sr_student_links").select("token,student_id,enabled"),
+      sb.from("sr_mock_entries").select("id,student_id,exam,taken,vals,updated_at").order("updated_at", { ascending: false }).limit(300),
+    ]);
     if (error) { main.innerHTML = `<div class="msg err">점수 입력 링크를 불러오지 못했습니다: ${esc(error.message)}</div>`; return; }
-    S.srid = rid || S.srid || (rounds[0] && rounds[0].id);
-    const R = rounds.find((r) => r.id === S.srid) || rounds[0];
-    let links = [];
-    if (R) {
-      const { data } = await sb.from("sr_score_links").select("token,student_id,vals,submitted_at").eq("round_id", R.id);
-      const nm = Object.fromEntries(S.list.map((x) => [x.id, x.name]));
-      links = (data || []).map((l) => ({ ...l, name: nm[l.student_id] || "(이름 없음)" })).sort((a, b) => a.name.localeCompare(b.name, "ko"));
-    }
-    const done = links.filter((l) => l.submitted_at).length;
+    const L = Object.fromEntries((links || []).map((l) => [l.student_id, l]));
+    const byS = {}; (ents || []).forEach((x) => (byS[x.student_id] = byS[x.student_id] || []).push(x));
+    const nm = Object.fromEntries(S.list.map((x) => [x.id, x.name]));
+    const miss = vis.filter((x) => !L[x.id]);
+    const withL = vis.filter((x) => L[x.id]);
     main.innerHTML = `<div class="panel"><h1 style="margin:0 0 6px;font-size:26px">점수 입력 링크</h1>
-      <p class="note">학생마다 다른 링크를 보내면, 학생이 휴대폰으로 점수를 넣는 순간 그 학생의 <b>모의고사 표</b>와 <b>리포트</b>에 바로 기록됩니다. 다시 제출하면 같은 줄이 고쳐집니다(새 줄이 생기지 않음). 학생이 적은 <b>틀린 문항</b>은 리포트의 <b>모의고사 문항 진단</b>에 과목별로 들어가고, 밤 자동 분석이 단원·배점·보완 방법을 채웁니다.</p>
+      <p class="note">학생마다 <b>계속 쓰는 링크</b>가 하나씩 있습니다. 모의고사를 볼 때마다 학생이 같은 링크로 <b>어떤 시험인지·언제 봤는지·과목별 점수와 등급·틀린 문항</b>을 넣으면, 그 학생의 <b>모의고사 표</b>에 시험마다 한 줄씩 쌓이고 틀린 문항은 <b>모의고사 문항 진단</b>에 들어가 그날 밤 자동 분석됩니다. 같은 시험을 다시 넣으면 같은 줄이 고쳐집니다.</p>
       ${note ? `<div class="msg ${err ? "err" : ""}">${esc(note)}</div>` : ""}
       <div class="bar" style="margin:12px 0">
-        ${rounds.length ? `<select class="i" id="srsel" style="max-width:320px">${rounds.map((r) => `<option value="${esc(r.id)}" ${R && r.id === R.id ? "selected" : ""}>${esc(r.title)}${r.exam_date ? " · " + esc(r.exam_date) : ""}${r.open ? "" : " (마감)"}</option>`).join("")}</select>` : ""}
-        <button class="btn" id="srnew">+ 새 시험 링크 만들기</button></div>
-      ${R ? `<div class="bar" style="margin:6px 0 12px"><b>제출 ${done} / ${links.length}명</b><span class="sp"></span>
-          <button class="btn pri" id="srall">모든 링크 한 번에 복사</button>
-          <button class="btn" id="srnot" ${done === links.length ? "disabled" : ""}>안 낸 학생 링크만 복사</button>
-          <button class="btn" id="srrel">새로고침</button>
-          <button class="btn ${R.open ? "warn" : ""}" id="sropen">${R.open ? "입력 마감하기" : "입력 다시 열기"}</button></div>
-        <div class="bar" style="margin:0 0 12px"><label class="f" style="margin:0">시험지 <small>(틀린 문항 자동 분석용)</small></label><input class="i" id="srpaper" value="${esc(R.paper || "")}" placeholder="예: 2026년 11월 고1 전국연합학력평가" style="max-width:360px"><button class="btn sm" id="srpsave">저장</button></div>
-        <div class="tw"><table class="srt"><thead><tr><th>학생</th><th>상태</th>${R.subjects.map((x) => `<th>${esc(x)}</th>`).join("")}<th>링크</th></tr></thead><tbody>
-        ${links.map((l) => `<tr><th>${esc(l.name)}</th><td>${l.submitted_at ? `<span class="dot ok">제출</span><br><small>${esc(fmtDate(l.submitted_at))}</small>` : `<span class="dot">아직</span>`}</td>
-          ${R.subjects.map((x) => `<td>${esc(cell((l.vals || {})[x]))}</td>`).join("")}
-          <td><button class="btn sm" data-cp="${esc(l.token)}">복사</button> <a href="${esc(scoreUrl(l.token))}" target="_blank" rel="noopener">열기</a></td></tr>`).join("")}
-        </tbody></table></div>
-        <p class="note" style="margin-top:10px">링크는 학생 본인에게만 보내 주세요. 링크를 가진 사람은 그 학생 점수를 넣을 수 있습니다. 다 모이면 <b>입력 마감하기</b>를 누르면 더 이상 고칠 수 없습니다.</p>` : `<p class="note">아직 만든 시험 링크가 없습니다.</p>`}
-      <div id="srform"></div></div>`;
+        <button class="btn pri" id="slall" ${withL.length ? "" : "disabled"}>모든 링크 한 번에 복사 (${withL.length}명)</button>
+        ${miss.length ? `<button class="btn" id="slmk">링크 없는 학생 ${miss.length}명 링크 만들기</button>` : ""}
+        <button class="btn" id="slrel">새로고침</button></div>
+      <div class="tw"><table class="srt"><thead><tr><th>학생</th><th>넣은 시험</th><th>최근 시험</th><th>링크</th></tr></thead><tbody>
+      ${vis.map((x) => { const l = L[x.id], es = byS[x.id] || []; const last = es[0];
+        return `<tr><th>${esc(x.name)}${x.age ? ` <small class="mute">(${esc(x.age)})</small>` : ""}</th><td>${es.length ? es.length + "번" : "-"}</td>
+          <td>${last ? `${esc(last.exam)}<br><small class="mute">${last.taken ? esc(String(last.taken).replace(/-/g, ".")) + " 응시" : ""}</small>` : "-"}</td>
+          <td>${l ? `<button class="btn sm" data-cp="${esc(x.id)}">복사</button> <a href="${esc(scoreUrl(l.token))}" target="_blank" rel="noopener">열기</a> <button class="btn sm" data-off="${esc(x.id)}">${l.enabled ? "끄기" : "켜기"}</button> <button class="btn sm" data-re="${esc(x.id)}">새 링크로 바꾸기</button>${l.enabled ? "" : ` <span class="dot">꺼짐</span>`}` : `<button class="btn sm" data-mk="${esc(x.id)}">링크 만들기</button>`}</td></tr>`; }).join("")}
+      </tbody></table></div>
+      <h2 style="margin:22px 0 8px;font-size:20px">최근에 들어온 점수</h2>
+      ${(ents || []).length ? `<div class="tw"><table class="srt"><thead><tr><th>학생</th><th>시험 · 응시일</th>${SJ.map((s) => `<th>${s}</th>`).join("")}</tr></thead><tbody>
+        ${(ents || []).filter((x) => nm[x.student_id]).slice(0, 60).map((x) => `<tr><th>${esc(nm[x.student_id])}</th><td>${esc(x.exam)}<br><small class="mute">${x.taken ? esc(String(x.taken).replace(/-/g, ".")) : ""}</small></td>${SJ.map((s) => `<td>${esc(cell((x.vals || {})[s]))}</td>`).join("")}</tr>`).join("")}
+      </tbody></table></div>` : `<p class="note">아직 들어온 점수가 없습니다.</p>`}
+      <p class="note" style="margin-top:10px">링크는 학생 본인에게만 보내 주세요. 링크가 다른 사람에게 퍼졌으면 <b>새 링크로 바꾸기</b>(옛 링크는 끊김), 잠시 막으려면 <b>끄기</b>를 누르세요. 학생이 잘못 넣은 점수는 학생이 링크에서 고치거나, 선생님이 <b>입력 자료 보기·수정</b>에서 고치면 됩니다.</p></div>`;
     const on = (id, f) => { const b = document.getElementById(id); if (b) b.onclick = f; };
-    const sel = document.getElementById("srsel"); if (sel) sel.onchange = () => scoreLinksView(sel.value);
-    const lines = (arr) => `[${R.title}] 점수 입력 링크\n` + arr.map((l) => `${l.name}: ${scoreUrl(l.token)}`).join("\n");
-    const copy = async (txt, msg) => { try { await navigator.clipboard.writeText(txt); scoreLinksView(R.id, msg); } catch { scoreLinksView(R.id, "복사하지 못했습니다. 브라우저 권한을 확인해 주세요.", true); } };
-    on("srall", () => copy(lines(links), `${links.length}명 링크를 복사했습니다. 단톡방에 붙여 넣으면 됩니다 (이름 옆 링크가 본인 것).`));
-    on("srnot", () => copy(lines(links.filter((l) => !l.submitted_at)), "아직 안 낸 학생 링크를 복사했습니다."));
-    on("srrel", () => scoreLinksView(R.id));
-    on("srpsave", async () => { const v = document.getElementById("srpaper").value.trim(); const { error: e } = await sb.from("sr_score_rounds").update({ paper: v || null }).eq("id", R.id); scoreLinksView(R.id, e ? e.message : v ? "시험지를 저장했습니다. 이제부터 제출하는 틀린 문항은 이 시험지로 자동 분석됩니다." : "시험지를 비웠습니다.", !!e); });
-    on("sropen", async () => { const { error: e } = await sb.from("sr_score_rounds").update({ open: !R.open }).eq("id", R.id); scoreLinksView(R.id, e ? e.message : R.open ? "입력을 마감했습니다." : "입력을 다시 열었습니다.", !!e); });
-    main.querySelectorAll("[data-cp]").forEach((b) => (b.onclick = () => { const l = links.find((x) => x.token === b.dataset.cp); copy(`${l.name} (${R.title}) 점수 입력: ${scoreUrl(l.token)}`, `${l.name} 링크를 복사했습니다.`); }));
-    on("srnew", () => {
-      const vis = S.list.filter((x) => !S.cf || (S.cf === "-" ? !x.community : x.community === S.cf)).slice().sort((a, b) => a.name.localeCompare(b.name, "ko"));
-      document.getElementById("srform").innerHTML = `<h2 style="margin:22px 0 4px;font-size:20px">새 시험 링크 만들기</h2>
-        <label class="f">시험 이름 (학생 모의고사 표의 한 줄 이름이 됩니다)</label><input class="i" id="srt" placeholder="예: 2027년 3월 모의고사">
-        <label class="f">시험지 <small>(선택 · 틀린 문항 밤 자동 분석에 필요)</small></label><input class="i" id="srpp" placeholder="예: 2026년 11월 고1 전국연합학력평가">
-        <label class="f">시험 날짜</label><input class="i" id="srd" type="date" value="${today()}" style="max-width:220px">
-        <label class="f">과목</label><div class="bar">${SUBJ0.map((x) => `<label><input type="checkbox" class="srs" value="${x}" checked> ${x}</label>`).join("")}<input class="i" id="srx" placeholder="다른 과목 (쉼표로)" style="max-width:220px"></div>
-        <label class="f"><input type="checkbox" id="srg" checked> 등급도 받기</label>
-        <label class="f">학생 (${vis.length}명) <button type="button" class="btn sm" id="srna">모두 해제</button></label>
-        <div class="bar">${vis.map((x) => `<label><input type="checkbox" class="sru" value="${esc(x.id)}" checked> ${esc(x.name)}${x.age ? `(${esc(x.age)})` : ""}</label>`).join("")}</div>
-        <div class="bar" style="margin-top:14px"><button class="btn pri" id="srgo">링크 만들기</button></div>`;
-      on("srna", () => main.querySelectorAll(".sru").forEach((c) => (c.checked = false)));
-      on("srgo", async () => {
-        const title = document.getElementById("srt").value.trim();
-        const subjects = [...main.querySelectorAll(".srs:checked")].map((c) => c.value).concat(document.getElementById("srx").value.split(",").map((x) => x.trim()).filter(Boolean));
-        const ids = [...main.querySelectorAll(".sru:checked")].map((c) => c.value);
-        if (!title || !subjects.length || !ids.length) return scoreLinksView(R && R.id, "시험 이름, 과목, 학생을 하나 이상 골라 주세요.", true);
-        const comms = [...new Set(S.list.filter((x) => ids.includes(x.id)).map((x) => x.community))];
-        const community = comms.length === 1 ? comms[0] : S.me.community || null;
-        const { data: nr, error: e1 } = await sb.from("sr_score_rounds").insert({ title, paper: document.getElementById("srpp").value.trim() || null, exam_date: document.getElementById("srd").value || null, subjects, with_grade: document.getElementById("srg").checked, community }).select().single();
-        if (e1) return scoreLinksView(R && R.id, "만들지 못했습니다: " + e1.message, true);
-        const { error: e2 } = await sb.from("sr_score_links").insert(ids.map((id) => ({ token: token(), round_id: nr.id, student_id: id })));
-        scoreLinksView(nr.id, e2 ? "링크 일부를 만들지 못했습니다: " + e2.message : `${ids.length}명 링크를 만들었습니다. '모든 링크 한 번에 복사'를 눌러 보내세요.`, !!e2);
-      });
-    });
+    const copy = async (txt, msg) => { try { await navigator.clipboard.writeText(txt); scoreLinksView(msg); } catch { scoreLinksView("복사하지 못했습니다. 브라우저 권한을 확인해 주세요.", true); } };
+    on("slall", () => copy("[리뉴젠] 시험 점수 입력 링크 (모의고사를 볼 때마다 이 링크로 넣어 주세요)\n" + withL.map((x) => `${x.name}: ${scoreUrl(L[x.id].token)}`).join("\n"), `${withL.length}명 링크를 복사했습니다. 이름 옆 링크가 그 학생 것입니다.`));
+    on("slrel", () => scoreLinksView());
+    on("slmk", async () => { const { error: e } = await sb.from("sr_student_links").insert(miss.map((x) => ({ token: token(), student_id: x.id }))); scoreLinksView(e ? "링크를 만들지 못했습니다: " + e.message : `${miss.length}명 링크를 만들었습니다.`, !!e); });
+    main.querySelectorAll("[data-mk]").forEach((b) => (b.onclick = async () => { const { error: e } = await sb.from("sr_student_links").insert({ token: token(), student_id: b.dataset.mk }); scoreLinksView(e ? e.message : "링크를 만들었습니다.", !!e); }));
+    main.querySelectorAll("[data-cp]").forEach((b) => (b.onclick = () => { const x = vis.find((y) => y.id === b.dataset.cp); copy(`${x.name} 시험 점수 입력: ${scoreUrl(L[x.id].token)}`, `${x.name} 링크를 복사했습니다.`); }));
+    main.querySelectorAll("[data-off]").forEach((b) => (b.onclick = async () => { const l = L[b.dataset.off]; const { error: e } = await sb.from("sr_student_links").update({ enabled: !l.enabled }).eq("student_id", b.dataset.off); scoreLinksView(e ? e.message : l.enabled ? "링크를 껐습니다 (다시 켜면 같은 링크로 쓸 수 있음)." : "링크를 켰습니다.", !!e); }));
+    main.querySelectorAll("[data-re]").forEach((b) => (b.onclick = async () => {
+      if (!b.dataset.sure) { b.dataset.sure = 1; b.textContent = "정말? 한 번 더"; return; }
+      const { error: e } = await sb.from("sr_student_links").update({ token: token() }).eq("student_id", b.dataset.re);
+      scoreLinksView(e ? e.message : "새 링크로 바꿨습니다. 옛 링크는 더 이상 열리지 않습니다. 새 링크를 복사해 보내 주세요.", !!e); }));
   }
 
   async function membersView(note = "", err = false) {
