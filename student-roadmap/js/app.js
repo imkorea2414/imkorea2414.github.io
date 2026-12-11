@@ -142,7 +142,7 @@
   // ── 점수 입력 링크 (학생이 링크로 점수 입력 → 그 학생 모의고사 표·리포트에 바로 기록) ──
   const scoreUrl = (t) => new URL("score.html?t=" + encodeURIComponent(t), location.href.split("#")[0]).href;
   const SUBJ0 = ["국어", "수학", "영어", "사회", "과학", "한국사"];
-  const cell = (v) => { const c = !v ? "" : v.raw && v.grade ? `${v.raw} (${v.grade}등급)` : v.raw || (v.grade ? v.grade + "등급" : ""); return c && v.pick ? `${v.pick} ${c}` : c; };
+  const cell = (v) => { if (v && v.grade === "미응시") return "미응시"; const c = !v ? "" : v.raw && v.grade ? `${v.raw} (${v.grade}등급)` : v.raw || (v.grade ? v.grade + "등급" : ""); const w = v && Array.isArray(v.wrong) && v.wrong.length ? ` · 틀림 ${v.wrong.join(",")}` : ""; return (c && v.pick ? `${v.pick} ${c}` : c) + w; };
   async function scoreLinksView(rid = null, note = "", err = false) {
     S.cur = null; history.replaceState(null, "", location.pathname); renderList();
     const main = document.getElementById("main");
@@ -158,7 +158,7 @@
     }
     const done = links.filter((l) => l.submitted_at).length;
     main.innerHTML = `<div class="panel"><h1 style="margin:0 0 6px;font-size:26px">점수 입력 링크</h1>
-      <p class="note">학생마다 다른 링크를 보내면, 학생이 휴대폰으로 점수를 넣는 순간 그 학생의 <b>모의고사 표</b>와 <b>리포트</b>에 바로 기록됩니다. 다시 제출하면 같은 줄이 고쳐집니다(새 줄이 생기지 않음).</p>
+      <p class="note">학생마다 다른 링크를 보내면, 학생이 휴대폰으로 점수를 넣는 순간 그 학생의 <b>모의고사 표</b>와 <b>리포트</b>에 바로 기록됩니다. 다시 제출하면 같은 줄이 고쳐집니다(새 줄이 생기지 않음). 학생이 적은 <b>틀린 문항</b>은 리포트의 <b>모의고사 문항 진단</b>에 과목별로 들어가고, 밤 자동 분석이 단원·배점·보완 방법을 채웁니다.</p>
       ${note ? `<div class="msg ${err ? "err" : ""}">${esc(note)}</div>` : ""}
       <div class="bar" style="margin:12px 0">
         ${rounds.length ? `<select class="i" id="srsel" style="max-width:320px">${rounds.map((r) => `<option value="${esc(r.id)}" ${R && r.id === R.id ? "selected" : ""}>${esc(r.title)}${r.exam_date ? " · " + esc(r.exam_date) : ""}${r.open ? "" : " (마감)"}</option>`).join("")}</select>` : ""}
@@ -168,6 +168,7 @@
           <button class="btn" id="srnot" ${done === links.length ? "disabled" : ""}>안 낸 학생 링크만 복사</button>
           <button class="btn" id="srrel">새로고침</button>
           <button class="btn ${R.open ? "warn" : ""}" id="sropen">${R.open ? "입력 마감하기" : "입력 다시 열기"}</button></div>
+        <div class="bar" style="margin:0 0 12px"><label class="f" style="margin:0">시험지 <small>(틀린 문항 자동 분석용)</small></label><input class="i" id="srpaper" value="${esc(R.paper || "")}" placeholder="예: 2026년 11월 고1 전국연합학력평가" style="max-width:360px"><button class="btn sm" id="srpsave">저장</button></div>
         <div class="tw"><table class="srt"><thead><tr><th>학생</th><th>상태</th>${R.subjects.map((x) => `<th>${esc(x)}</th>`).join("")}<th>링크</th></tr></thead><tbody>
         ${links.map((l) => `<tr><th>${esc(l.name)}</th><td>${l.submitted_at ? `<span class="dot ok">제출</span><br><small>${esc(fmtDate(l.submitted_at))}</small>` : `<span class="dot">아직</span>`}</td>
           ${R.subjects.map((x) => `<td>${esc(cell((l.vals || {})[x]))}</td>`).join("")}
@@ -182,12 +183,14 @@
     on("srall", () => copy(lines(links), `${links.length}명 링크를 복사했습니다. 단톡방에 붙여 넣으면 됩니다 (이름 옆 링크가 본인 것).`));
     on("srnot", () => copy(lines(links.filter((l) => !l.submitted_at)), "아직 안 낸 학생 링크를 복사했습니다."));
     on("srrel", () => scoreLinksView(R.id));
+    on("srpsave", async () => { const v = document.getElementById("srpaper").value.trim(); const { error: e } = await sb.from("sr_score_rounds").update({ paper: v || null }).eq("id", R.id); scoreLinksView(R.id, e ? e.message : v ? "시험지를 저장했습니다. 이제부터 제출하는 틀린 문항은 이 시험지로 자동 분석됩니다." : "시험지를 비웠습니다.", !!e); });
     on("sropen", async () => { const { error: e } = await sb.from("sr_score_rounds").update({ open: !R.open }).eq("id", R.id); scoreLinksView(R.id, e ? e.message : R.open ? "입력을 마감했습니다." : "입력을 다시 열었습니다.", !!e); });
     main.querySelectorAll("[data-cp]").forEach((b) => (b.onclick = () => { const l = links.find((x) => x.token === b.dataset.cp); copy(`${l.name} (${R.title}) 점수 입력: ${scoreUrl(l.token)}`, `${l.name} 링크를 복사했습니다.`); }));
     on("srnew", () => {
       const vis = S.list.filter((x) => !S.cf || (S.cf === "-" ? !x.community : x.community === S.cf)).slice().sort((a, b) => a.name.localeCompare(b.name, "ko"));
       document.getElementById("srform").innerHTML = `<h2 style="margin:22px 0 4px;font-size:20px">새 시험 링크 만들기</h2>
         <label class="f">시험 이름 (학생 모의고사 표의 한 줄 이름이 됩니다)</label><input class="i" id="srt" placeholder="예: 2027년 3월 모의고사">
+        <label class="f">시험지 <small>(선택 · 틀린 문항 밤 자동 분석에 필요)</small></label><input class="i" id="srpp" placeholder="예: 2026년 11월 고1 전국연합학력평가">
         <label class="f">시험 날짜</label><input class="i" id="srd" type="date" value="${today()}" style="max-width:220px">
         <label class="f">과목</label><div class="bar">${SUBJ0.map((x) => `<label><input type="checkbox" class="srs" value="${x}" checked> ${x}</label>`).join("")}<input class="i" id="srx" placeholder="다른 과목 (쉼표로)" style="max-width:220px"></div>
         <label class="f"><input type="checkbox" id="srg" checked> 등급도 받기</label>
@@ -202,7 +205,7 @@
         if (!title || !subjects.length || !ids.length) return scoreLinksView(R && R.id, "시험 이름, 과목, 학생을 하나 이상 골라 주세요.", true);
         const comms = [...new Set(S.list.filter((x) => ids.includes(x.id)).map((x) => x.community))];
         const community = comms.length === 1 ? comms[0] : S.me.community || null;
-        const { data: nr, error: e1 } = await sb.from("sr_score_rounds").insert({ title, exam_date: document.getElementById("srd").value || null, subjects, with_grade: document.getElementById("srg").checked, community }).select().single();
+        const { data: nr, error: e1 } = await sb.from("sr_score_rounds").insert({ title, paper: document.getElementById("srpp").value.trim() || null, exam_date: document.getElementById("srd").value || null, subjects, with_grade: document.getElementById("srg").checked, community }).select().single();
         if (e1) return scoreLinksView(R && R.id, "만들지 못했습니다: " + e1.message, true);
         const { error: e2 } = await sb.from("sr_score_links").insert(ids.map((id) => ({ token: token(), round_id: nr.id, student_id: id })));
         scoreLinksView(nr.id, e2 ? "링크 일부를 만들지 못했습니다: " + e2.message : `${ids.length}명 링크를 만들었습니다. '모든 링크 한 번에 복사'를 눌러 보내세요.`, !!e2);
