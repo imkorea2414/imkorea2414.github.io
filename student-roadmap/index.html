@@ -6,8 +6,8 @@
 <title>리뉴젠 학생 로드맵</title>
 <meta name="robots" content="noindex">
 <link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/pretendard@1.3.9/dist/web/static/pretendard.min.css">
-<link rel="stylesheet" href="css/app.css?v=35">
-<link rel="stylesheet" href="css/report.css?v=35">
+<link rel="stylesheet" href="css/app.css?v=36">
+<link rel="stylesheet" href="css/report.css?v=36">
 </head>
 <body>
 <header class="top">
@@ -29,6 +29,7 @@
     <a href="#" data-go="report">5. 리포트·인쇄</a>
     <a href="#" data-go="share">6. 학부모 공유</a>
     <a href="#" data-go="drive">7. 사진·PDF로 넣기</a>
+    <a href="#" data-go="slinks">8. 점수 입력 링크</a>
     <a href="#" data-go="admin">관리자</a>
   </nav>
 
@@ -123,6 +124,17 @@
     <p><b>백업:</b> 매주 일요일 밤, 모든 학생의 리포트가 같은 드라이브의 <b>백업</b> 폴더에 <b>PDF</b>(보기·인쇄용)와 <b>구글 문서</b>(바로 고칠 수 있는 수정용, Word로도 내려받기 가능)로 저장됩니다. 새 백업이 끝나면 그 전 백업 폴더는 휴지통으로 옮겨집니다(30일 동안은 되살릴 수 있음).</p>
   </section>
 
+  <section id="slinks">
+    <h2>8. 학생이 직접 점수 넣기 <small>점수 입력 링크</small></h2>
+    <ol>
+      <li>왼쪽 위 <b class="k">점수 입력 링크</b> → <b class="k">+ 새 시험 링크 만들기</b>에서 시험 이름·날짜·과목·학생을 고르고 <b class="k">링크 만들기</b>를 누릅니다.</li>
+      <li><b class="k">모든 링크 한 번에 복사</b>를 눌러 단톡방에 붙여 넣습니다. 이름 옆 링크가 그 학생 것입니다 (로그인 없이 휴대폰으로 열림).</li>
+      <li>학생이 원점수·등급을 넣고 제출하면 그 학생 <b>모의고사(전국연합 학력평가) 표</b>와 <b>리포트</b>에 시험 이름으로 한 줄이 바로 생깁니다. 다시 제출하면 같은 줄이 고쳐집니다.</li>
+      <li>같은 화면에서 누가 냈는지, 낸 점수가 무엇인지 봅니다. <b class="k">안 낸 학생 링크만 복사</b>로 다시 알릴 수 있고, 다 모이면 <b class="k">입력 마감하기</b>를 누릅니다.</li>
+    </ol>
+    <div class="warn">링크를 가진 사람은 그 학생 점수를 넣을 수 있으니 본인에게만 보내 주세요. 학생이 잘못 넣은 점수는 <b class="k">입력 자료 보기·수정</b>에서 고치면 됩니다.</div>
+  </section>
+
   <section id="admin">
     <h2>관리자만 하는 일</h2>
     <ul>
@@ -139,15 +151,15 @@
 <div id="root"><p class="note" style="padding:24px">불러오는 중…</p></div>
 
 <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.49.4/dist/umd/supabase.min.js"></script>
-<script src="config.js?v=35"></script>
-<script src="js/report.js?v=35"></script>
-<script src="js/scores.js?v=35"></script>
-<script src="js/roadmap-editor.js?v=35"></script>
-<script src="js/majors.js?v=35"></script>
-<script src="js/univs.js?v=35"></script>
-<script src="js/tracks.js?v=35"></script>
-<script src="js/exams.js?v=35"></script>
-<script src="js/app.js?v=35"></script>
+<script src="config.js?v=36"></script>
+<script src="js/report.js?v=36"></script>
+<script src="js/scores.js?v=36"></script>
+<script src="js/roadmap-editor.js?v=36"></script>
+<script src="js/majors.js?v=36"></script>
+<script src="js/univs.js?v=36"></script>
+<script src="js/tracks.js?v=36"></script>
+<script src="js/exams.js?v=36"></script>
+<script src="js/app.js?v=36"></script>
 <script>
 (function(){
   var hp=document.getElementById("help"),rt=document.getElementById("root"),y=0;

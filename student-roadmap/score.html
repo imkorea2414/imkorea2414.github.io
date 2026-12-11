@@ -1,0 +1,104 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>점수 입력 | 리뉴젠</title>
+<meta name="robots" content="noindex">
+<meta name="referrer" content="no-referrer">
+<link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/pretendard@1.3.9/dist/web/static/pretendard.min.css">
+<style>
+  :root { --ink: #16201f; --mute: #66726f; --line: #dfe5e3; --pri: #1f5f5b; --bg: #f5f7f6; --err: #c0392b; --ok: #1e7a46; }
+  * { box-sizing: border-box; }
+  body { margin: 0; font-family: Pretendard, -apple-system, system-ui, sans-serif; color: var(--ink); background: var(--bg); -webkit-text-size-adjust: 100%; }
+  main { max-width: 520px; margin: 0 auto; padding: 20px 16px 48px; }
+  .k { color: var(--mute); font-size: 14px; margin: 0 0 4px; }
+  h1 { font-size: 24px; margin: 0 0 4px; line-height: 1.3; }
+  .sub { color: var(--mute); margin: 0 0 18px; font-size: 15px; }
+  .card { background: #fff; border: 1px solid var(--line); border-radius: 14px; padding: 6px 16px; }
+  .row { display: grid; grid-template-columns: 1fr 96px 92px; gap: 10px; align-items: center; padding: 12px 0; border-top: 1px solid var(--line); }
+  .row:first-child { border-top: 0; }
+  .row.head { font-size: 13px; color: var(--mute); padding: 10px 0 4px; }
+  .row.no-grade { grid-template-columns: 1fr 120px; }
+  .subj { font-weight: 700; font-size: 17px; }
+  input, select { width: 100%; font: inherit; font-size: 18px; padding: 10px 10px; border: 1px solid var(--line); border-radius: 10px; background: #fff; color: var(--ink); text-align: center; }
+  input:focus, select:focus { outline: 2px solid var(--pri); outline-offset: 1px; }
+  .bad { border-color: var(--err); background: #fff5f4; }
+  .hint { font-size: 13px; color: var(--mute); margin: 12px 2px 0; line-height: 1.5; }
+  button { width: 100%; margin-top: 18px; font: inherit; font-size: 18px; font-weight: 700; padding: 15px; border: 0; border-radius: 12px; background: var(--pri); color: #fff; }
+  button:disabled { opacity: .5; }
+  .msg { margin-top: 14px; padding: 12px 14px; border-radius: 10px; font-size: 15px; line-height: 1.5; }
+  .msg.err { background: #fdecea; color: var(--err); }
+  .msg.ok { background: #e8f5ee; color: var(--ok); }
+  .done { font-size: 14px; color: var(--ok); margin: -10px 0 14px; }
+</style>
+</head>
+<body>
+<main id="app"><p class="sub">불러오는 중…</p></main>
+<script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.49.4/dist/umd/supabase.min.js"></script>
+<script src="config.js?v=36"></script>
+<script>
+{
+  const app = document.getElementById("app");
+  const esc = (v) => String(v ?? "").replace(/[&<>"']/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[c]));
+  const t = new URLSearchParams(location.search).get("t");
+  const fail = (m) => { app.innerHTML = `<h1>점수 입력</h1><div class="msg err">${m}</div>`; };
+  const when = (s) => { const d = new Date(s); return `${d.getMonth() + 1}월 ${d.getDate()}일 ${String(d.getHours()).padStart(2, "0")}:${String(d.getMinutes()).padStart(2, "0")}`; };
+  const day = (s) => { if (!s) return ""; const [y, m, d] = s.split("-"); return `${+m}월 ${+d}일`; };
+  if (!t) fail("링크가 올바르지 않습니다. 선생님께 받은 링크를 다시 확인해 주세요.");
+  else {
+    const sb = supabase.createClient(window.SR_CONFIG.url, window.SR_CONFIG.key, { auth: { persistSession: false } });
+    const load = () => sb.rpc("sr_score_get", { p_token: t }).then(({ data, error }) => {
+      if (error) return fail("잠시 후 다시 열어 주세요.");
+      if (!data) return fail("링크가 올바르지 않거나 지워졌습니다. 선생님께 새 링크를 요청해 주세요.");
+      draw(data);
+    });
+    const draw = (d, note) => {
+      const v = d.vals || {}, g = d.with_grade;
+      document.title = `${d.title} 점수 입력 | 리뉴젠`;
+      const opts = (cur) => `<option value="">-</option>${[1, 2, 3, 4, 5, 6, 7, 8, 9].map((n) => `<option value="${n}" ${String(cur) === String(n) ? "selected" : ""}>${n}등급</option>`).join("")}`;
+      app.innerHTML = `<p class="k">리뉴젠 · 점수 입력</p><h1>${esc(d.name)}</h1><p class="sub">${esc(d.title)}${d.exam_date ? ` · ${esc(day(d.exam_date))}` : ""}</p>
+        ${d.submitted_at ? `<p class="done">✓ ${esc(when(d.submitted_at))}에 제출했습니다. ${d.open ? "틀린 곳이 있으면 고쳐서 다시 제출하면 됩니다." : ""}</p>` : ""}
+        ${d.open ? "" : `<div class="msg err">입력이 마감되었습니다. 고칠 곳이 있으면 선생님께 말해 주세요.</div>`}
+        <form id="f" class="card" novalidate>
+          <div class="row head${g ? "" : " no-grade"}"><span>과목</span><span style="text-align:center">원점수</span>${g ? `<span style="text-align:center">등급</span>` : ""}</div>
+          ${d.subjects.map((s, i) => `<div class="row${g ? "" : " no-grade"}"><label class="subj" for="r${i}">${esc(s)}</label>
+            <input id="r${i}" data-s="${esc(s)}" data-k="raw" inputmode="decimal" autocomplete="off" placeholder="점수" value="${esc((v[s] || {}).raw || "")}" ${d.open ? "" : "disabled"}>
+            ${g ? `<select data-s="${esc(s)}" data-k="grade" aria-label="${esc(s)} 등급" ${d.open ? "" : "disabled"}>${opts((v[s] || {}).grade)}</select>` : ""}</div>`).join("")}
+        </form>
+        <p class="hint">시험을 보지 않은 과목은 비워 두세요. 등급을 모르면 '-'로 두면 됩니다. 점수는 0~100 사이 숫자로 (예: 23.5).</p>
+        ${d.open ? `<button id="go" type="button">${d.submitted_at ? "다시 제출하기" : "제출하기"}</button>` : ""}
+        <div id="m">${note || ""}</div>`;
+      const go = document.getElementById("go");
+      if (!go) return;
+      go.onclick = async () => {
+        const vals = {}; let bad = false, any = false;
+        d.subjects.forEach((s) => (vals[s] = { raw: "", grade: "" }));
+        app.querySelectorAll("[data-s]").forEach((el) => {
+          const val = el.value.trim().replace(",", ".");
+          el.classList.remove("bad");
+          if (el.dataset.k === "raw" && val && !(/^\d{1,3}(\.\d{1,2})?$/.test(val) && +val <= 100)) { el.classList.add("bad"); bad = true; }
+          vals[el.dataset.s][el.dataset.k] = val;
+          if (val) any = true;
+        });
+        const m = document.getElementById("m");
+        if (bad) { m.innerHTML = `<div class="msg err">빨간 칸의 점수를 확인해 주세요. 0~100 사이 숫자만 넣을 수 있습니다.</div>`; return; }
+        if (!any) { m.innerHTML = `<div class="msg err">점수를 하나 이상 넣어 주세요.</div>`; return; }
+        go.disabled = true; go.textContent = "보내는 중…";
+        const { error } = await sb.rpc("sr_score_submit", { p_token: t, p_vals: vals });
+        if (error) {
+          go.disabled = false; go.textContent = "제출하기";
+          const e = error.message || "";
+          m.innerHTML = `<div class="msg err">${/closed/.test(e) ? "입력이 마감되었습니다. 선생님께 말해 주세요." : /invalid/.test(e) ? "링크가 바뀌었거나 지워졌습니다. 선생님께 새 링크를 요청해 주세요." : "제출하지 못했습니다. 인터넷 연결을 확인하고 다시 눌러 주세요."}</div>`;
+          return;
+        }
+        const r = await sb.rpc("sr_score_get", { p_token: t });
+        if (r.data) draw(r.data, `<div class="msg ok">제출했습니다. 고마워요!</div>`);
+      };
+    };
+    load();
+  }
+}
+</script>
+</body>
+</html>

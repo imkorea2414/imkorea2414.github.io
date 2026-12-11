@@ -155,3 +155,7 @@ select.i.sm{padding:6px 6px}
 .mpk{display:flex;gap:3px;margin-bottom:3px}
 .mpk .i{min-width:0 !important;padding:5px 2px;font-size:13px}
 .sct.mock td:first-child{min-width:210px}
+
+/* 점수 입력 링크 */
+.srt{border-collapse:collapse;width:100%;font-size:14px}.srt th,.srt td{border-bottom:1px solid var(--line);padding:8px 6px;text-align:left;vertical-align:middle;white-space:nowrap}.srt thead th{font-size:13px;color:var(--mute,#66726f)}.btn.sm{min-height:32px;padding:0 10px;font-size:13px}
+.bar .sp{flex:1}
