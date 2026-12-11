@@ -63,7 +63,7 @@
 <body>
 <main id="app"><p class="sub">불러오는 중…</p></main>
 <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.49.4/dist/umd/supabase.min.js"></script>
-<script src="config.js?v=39"></script>
+<script src="config.js?v=40"></script>
 <script>
 {
   const app = document.getElementById("app");
@@ -74,14 +74,14 @@
     "사회": ["통합사회", "생활과 윤리", "윤리와 사상", "한국지리", "세계지리", "동아시아사", "세계사", "경제", "정치와 법", "사회·문화"],
     "과학": ["통합과학", "물리학Ⅰ", "화학Ⅰ", "생명과학Ⅰ", "지구과학Ⅰ", "물리학Ⅱ", "화학Ⅱ", "생명과학Ⅱ", "지구과학Ⅱ"],
   };
-  const KINDS = [["hak", "전국연합학력평가 (교육청)"], ["mo", "모의평가 (평가원, 6·9월)"], ["sat", "수능"], ["renew", "리뉴젠 모의고사"], ["etc", "기타 (직접 쓰기)"]];
+  const KINDS = [["hak", "학력평가 (교육청 · 고1~3, 중1~3)"], ["mo", "모의평가 (평가원, 6·9월)"], ["sat", "수능"], ["renew", "리뉴젠 모의고사"], ["etc", "기타 (직접 쓰기)"]];
   const wl = (w) => (Array.isArray(w) ? w.join(", ") : String(w || ""));
   const today = () => { const d = new Date(); return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, "0")}-${String(d.getDate()).padStart(2, "0")}`; };
   const dot = (s) => (s ? s.replace(/-/g, ".") : "");
   const fail = (m) => { app.innerHTML = `<h1>시험 점수 입력</h1><div class="msg err">${m}</div>`; };
   const label = (m) => {
     const y = +m.year, mo = +m.month, g = m.grade || "";
-    if (m.kind === "hak") return y && mo && /^고[123]$/.test(g) ? `${y}년 ${mo}월 ${g} 전국연합학력평가` : "";
+    if (m.kind === "hak") return y && mo && /^(고|중)[123]$/.test(g) ? `${y}년 ${mo}월 ${g} ${g[0] === "고" ? "전국연합학력평가" : "학력평가"}` : "";
     if (m.kind === "mo") return y && mo ? `${y}년 ${mo}월 모의평가 (평가원)` : "";
     if (m.kind === "sat") return y ? `${y + 1}학년도 수능` : "";
     if (m.kind === "renew") return y && mo ? `${y}년 ${mo}월 리뉴젠 모의고사${/^(고|중)[123]$/.test(g) ? ` (${g})` : ""}` : "";
@@ -116,7 +116,7 @@
             <div class="full"><label for="ek">시험 종류</label>${sel("ek", KINDS, m.kind)}</div>
             <div data-w="y"><label for="ey">${m.kind === "sat" ? "시험 본 해" : "연도"}</label>${sel("ey", Array.from({ length: 4 }, (_, k) => [ny + 1 - k, (ny + 1 - k) + "년"]), m.year)}</div>
             <div data-w="m"><label for="em">월</label>${sel("em", [3, 4, 5, 6, 7, 8, 9, 10, 11, 12, 1, 2].map((k) => [k, k + "월"]), m.month, "월 선택")}</div>
-            <div data-w="g"><label for="eg">학년</label>${sel("eg", ["고1", "고2", "고3"].concat(m.kind === "renew" ? ["중1", "중2", "중3"] : []).map((k) => [k, k]), m.grade, m.kind === "renew" ? "(선택)" : "학년 선택")}</div>
+            <div data-w="g"><label for="eg">학년</label>${sel("eg", ["고1", "고2", "고3"].concat(["renew", "hak"].includes(m.kind) ? ["중1", "중2", "중3"] : []).map((k) => [k, k]), m.grade, m.kind === "renew" ? "(선택)" : "학년 선택")}</div>
             <div data-w="n" class="full"><label for="en">시험 이름</label><input id="en" maxlength="40" placeholder="예: 메가스터디 사설 모의고사 3회" value="${esc(m.name || "")}"></div>
             <div class="full"><label for="et">시험 본 날짜</label><input id="et" type="date" max="${today()}" value="${esc((e && e.taken) || today())}"></div>
           </div>
@@ -129,20 +129,23 @@
             <select data-s="${s}" data-k="grade" aria-label="${s} 등급">${gopts((v[s] || {}).grade)}</select>
             <input class="wrong" data-s="${s}" data-k="wrong" inputmode="numeric" autocomplete="off" aria-label="${s} 틀린 문항" placeholder="틀린 문항 번호 (예: 3, 7, 12)" value="${esc(wl((v[s] || {}).wrong))}"></div>`).join("")}
         </form>
-        <p class="hint">사회·과학은 본 과목(통합사회·통합과학 또는 탐구 과목)을 고르세요. 틀린 문항은 번호만 쉼표로 적어 주세요 (다 맞았으면 비워 두기). 등급을 모르면 '-', 시험을 안 본 과목은 등급 칸에서 '미응시'를 고르세요. 점수는 0~100 사이 숫자로 (예: 23.5).</p>
+        <p class="hint">고등학생은 사회·과학 본 과목(통합사회·통합과학 또는 탐구 과목)을 고르세요. 중학생은 과목을 고르지 않아도 되고, 역사 점수는 한국사 칸에 넣어 주세요. 등급이 없는 시험은 점수만 넣으면 됩니다. 틀린 문항은 번호만 쉼표로 적어 주세요 (다 맞았으면 비워 두기). 등급을 모르면 '-', 시험을 안 본 과목은 등급 칸에서 '미응시'를 고르세요. 점수는 0~100 사이 숫자로 (예: 23.5).</p>
         <div class="row2"><button id="go" type="button">${e ? "고친 내용 저장" : "제출하기"}</button>${e ? `<button id="del" type="button" class="sbtn del" style="flex:0 0 auto">이 시험 지우기</button>` : ""}</div>` : ""}
         <div id="m">${note || ""}</div>`;
       app.querySelectorAll("[data-ed]").forEach((b) => (b.onclick = () => { cur = b.dataset.ed; draw(); scrollTo(0, app.querySelector("h2:last-of-type").offsetTop - 10); }));
       const nb = document.getElementById("new"); if (nb) nb.onclick = () => { cur = null; draw(); };
       if (!D.enabled) return;
       const meta = () => ({ kind: document.getElementById("ek").value, year: document.getElementById("ey").value, month: document.getElementById("em").value, grade: document.getElementById("eg").value, name: document.getElementById("en").value });
+      const mid = () => /^중/.test(document.getElementById("eg").value) && ["hak", "renew"].includes(document.getElementById("ek").value);
       const shape = () => {
         const k = document.getElementById("ek").value;
         const show = { y: k !== "etc", m: ["hak", "mo", "renew"].includes(k), g: ["hak", "renew"].includes(k), n: k === "etc" };
         app.querySelectorAll("[data-w]").forEach((el) => (el.style.display = show[el.dataset.w] ? "" : "none"));
-        const gs = document.getElementById("eg"), want = ["고1", "고2", "고3"].concat(k === "renew" ? ["중1", "중2", "중3"] : []), gv = gs.value;
+        const gs = document.getElementById("eg"), want = ["고1", "고2", "고3"].concat(["renew", "hak"].includes(k) ? ["중1", "중2", "중3"] : []), gv = gs.value;
         gs.innerHTML = `<option value="">${k === "renew" ? "(선택)" : "학년 선택"}</option>` + want.map((x) => `<option ${x === gv ? "selected" : ""}>${x}</option>`).join("");
         const ms = document.getElementById("em"); if (k === "mo" && !["6", "9"].includes(ms.value)) ms.value = "";
+        const md = mid();
+        app.querySelectorAll("#f select.pick").forEach((el) => { el.style.display = md ? "none" : ""; if (md) { el.value = ""; el.classList.remove("bad"); } });
         const l = label(meta());
         document.getElementById("lab").textContent = l ? "시험: " + l : "시험 정보를 골라 주세요";
       };
@@ -181,7 +184,8 @@
           if (x.raw && !(/^\d{1,3}(\.\d{1,2})?$/.test(x.raw) && +x.raw <= 100)) { q("raw").classList.add("bad"); bad = true; }
           if (x.wrong && x.wrong.split(" ").some((n) => +n < 1 || +n > 60)) { q("wrong").classList.add("bad"); bad = true; }
           if (x.raw || x.grade || x.wrong) any = true;
-          if (PICK[s] && (x.raw || x.grade || x.wrong) && !x.pick) { q("pick").classList.add("bad"); nopick = true; }
+          if (PICK[s] && mid()) x.pick = "";
+          if (PICK[s] && !mid() && (x.raw || x.grade || x.wrong) && !x.pick) { q("pick").classList.add("bad"); nopick = true; }
         });
         if (bad) return msg(`<div class="msg err">빨간 칸을 확인해 주세요. 점수는 0~100, 틀린 문항은 1~60 사이 번호만 넣을 수 있습니다.</div>`);
         if (nopick) return msg(`<div class="msg err">사회·과학은 어떤 과목을 봤는지 골라 주세요 (빨간 칸).</div>`);
