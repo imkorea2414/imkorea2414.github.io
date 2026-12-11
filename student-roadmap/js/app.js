@@ -142,7 +142,7 @@
   // ── 점수 입력 링크 (학생이 링크로 점수 입력 → 그 학생 모의고사 표·리포트에 바로 기록) ──
   const scoreUrl = (t) => new URL("score.html?t=" + encodeURIComponent(t), location.href.split("#")[0]).href;
   const SUBJ0 = ["국어", "수학", "영어", "사회", "과학", "한국사"];
-  const cell = (v) => (!v ? "" : v.raw && v.grade ? `${v.raw} (${v.grade}등급)` : v.raw || (v.grade ? v.grade + "등급" : ""));
+  const cell = (v) => { const c = !v ? "" : v.raw && v.grade ? `${v.raw} (${v.grade}등급)` : v.raw || (v.grade ? v.grade + "등급" : ""); return c && v.pick ? `${v.pick} ${c}` : c; };
   async function scoreLinksView(rid = null, note = "", err = false) {
     S.cur = null; history.replaceState(null, "", location.pathname); renderList();
     const main = document.getElementById("main");

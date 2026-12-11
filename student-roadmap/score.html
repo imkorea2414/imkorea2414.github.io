@@ -24,6 +24,7 @@
   input, select { width: 100%; font: inherit; font-size: 18px; padding: 10px 10px; border: 1px solid var(--line); border-radius: 10px; background: #fff; color: var(--ink); text-align: center; }
   input:focus, select:focus { outline: 2px solid var(--pri); outline-offset: 1px; }
   .bad { border-color: var(--err); background: #fff5f4; }
+  select.pick { margin-top: 6px; font-size: 14px; padding: 7px 6px; text-align: left; }
   .hint { font-size: 13px; color: var(--mute); margin: 12px 2px 0; line-height: 1.5; }
   button { width: 100%; margin-top: 18px; font: inherit; font-size: 18px; font-weight: 700; padding: 15px; border: 0; border-radius: 12px; background: var(--pri); color: #fff; }
   button:disabled { opacity: .5; }
@@ -36,7 +37,7 @@
 <body>
 <main id="app"><p class="sub">불러오는 중…</p></main>
 <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.49.4/dist/umd/supabase.min.js"></script>
-<script src="config.js?v=36"></script>
+<script src="config.js?v=37"></script>
 <script>
 {
   const app = document.getElementById("app");
@@ -44,6 +45,10 @@
   const t = new URLSearchParams(location.search).get("t");
   const fail = (m) => { app.innerHTML = `<h1>점수 입력</h1><div class="msg err">${m}</div>`; };
   const when = (s) => { const d = new Date(s); return `${d.getMonth() + 1}월 ${d.getDate()}일 ${String(d.getHours()).padStart(2, "0")}:${String(d.getMinutes()).padStart(2, "0")}`; };
+  const PICK = {
+    "사회": ["통합사회", "생활과 윤리", "윤리와 사상", "한국지리", "세계지리", "동아시아사", "세계사", "경제", "정치와 법", "사회·문화"],
+    "과학": ["통합과학", "물리학Ⅰ", "화학Ⅰ", "생명과학Ⅰ", "지구과학Ⅰ", "물리학Ⅱ", "화학Ⅱ", "생명과학Ⅱ", "지구과학Ⅱ"],
+  };
   const day = (s) => { if (!s) return ""; const [y, m, d] = s.split("-"); return `${+m}월 ${+d}일`; };
   if (!t) fail("링크가 올바르지 않습니다. 선생님께 받은 링크를 다시 확인해 주세요.");
   else {
@@ -62,34 +67,42 @@
         ${d.open ? "" : `<div class="msg err">입력이 마감되었습니다. 고칠 곳이 있으면 선생님께 말해 주세요.</div>`}
         <form id="f" class="card" novalidate>
           <div class="row head${g ? "" : " no-grade"}"><span>과목</span><span style="text-align:center">원점수</span>${g ? `<span style="text-align:center">등급</span>` : ""}</div>
-          ${d.subjects.map((s, i) => `<div class="row${g ? "" : " no-grade"}"><label class="subj" for="r${i}">${esc(s)}</label>
+          ${d.subjects.map((s, i) => `<div class="row${g ? "" : " no-grade"}"><div><label class="subj" for="r${i}">${esc(s)}</label>${PICK[s] ? `<select class="pick" data-s="${esc(s)}" data-k="pick" aria-label="${esc(s)} 과목" ${d.open ? "" : "disabled"}><option value="">과목 선택</option>${PICK[s].map((o) => `<option ${(v[s] || {}).pick === o ? "selected" : ""}>${esc(o)}</option>`).join("")}</select>` : ""}</div>
             <input id="r${i}" data-s="${esc(s)}" data-k="raw" inputmode="decimal" autocomplete="off" placeholder="점수" value="${esc((v[s] || {}).raw || "")}" ${d.open ? "" : "disabled"}>
             ${g ? `<select data-s="${esc(s)}" data-k="grade" aria-label="${esc(s)} 등급" ${d.open ? "" : "disabled"}>${opts((v[s] || {}).grade)}</select>` : ""}</div>`).join("")}
         </form>
-        <p class="hint">시험을 보지 않은 과목은 비워 두세요. 등급을 모르면 '-'로 두면 됩니다. 점수는 0~100 사이 숫자로 (예: 23.5).</p>
+        <p class="hint">시험을 보지 않은 과목은 비워 두세요. 사회·과학은 본 과목(통합사회·통합과학 또는 탐구 과목)을 고르세요. 등급을 모르면 '-'로 두면 됩니다. 점수는 0~100 사이 숫자로 (예: 23.5).</p>
         ${d.open ? `<button id="go" type="button">${d.submitted_at ? "다시 제출하기" : "제출하기"}</button>` : ""}
         <div id="m">${note || ""}</div>`;
       const go = document.getElementById("go");
       if (!go) return;
       go.onclick = async () => {
         const vals = {}; let bad = false, any = false;
-        d.subjects.forEach((s) => (vals[s] = { raw: "", grade: "" }));
+        d.subjects.forEach((s) => (vals[s] = PICK[s] ? { raw: "", grade: "", pick: "" } : { raw: "", grade: "" }));
         app.querySelectorAll("[data-s]").forEach((el) => {
           const val = el.value.trim().replace(",", ".");
           el.classList.remove("bad");
           if (el.dataset.k === "raw" && val && !(/^\d{1,3}(\.\d{1,2})?$/.test(val) && +val <= 100)) { el.classList.add("bad"); bad = true; }
           vals[el.dataset.s][el.dataset.k] = val;
-          if (val) any = true;
+          if (val && el.dataset.k !== "pick") any = true;
+        });
+        let nopick = false;
+        d.subjects.forEach((s) => {
+          if (!PICK[s]) return;
+          const sel = app.querySelector(`select.pick[data-s="${s}"]`);
+          if (sel) sel.classList.remove("bad");
+          if ((vals[s].raw || vals[s].grade) && !vals[s].pick) { nopick = true; if (sel) sel.classList.add("bad"); }
         });
         const m = document.getElementById("m");
         if (bad) { m.innerHTML = `<div class="msg err">빨간 칸의 점수를 확인해 주세요. 0~100 사이 숫자만 넣을 수 있습니다.</div>`; return; }
+        if (nopick) { document.getElementById("m").innerHTML = `<div class="msg err">사회·과학은 어떤 과목을 봤는지 골라 주세요 (빨간 칸).</div>`; return; }
         if (!any) { m.innerHTML = `<div class="msg err">점수를 하나 이상 넣어 주세요.</div>`; return; }
         go.disabled = true; go.textContent = "보내는 중…";
         const { error } = await sb.rpc("sr_score_submit", { p_token: t, p_vals: vals });
         if (error) {
           go.disabled = false; go.textContent = "제출하기";
           const e = error.message || "";
-          m.innerHTML = `<div class="msg err">${/closed/.test(e) ? "입력이 마감되었습니다. 선생님께 말해 주세요." : /invalid/.test(e) ? "링크가 바뀌었거나 지워졌습니다. 선생님께 새 링크를 요청해 주세요." : "제출하지 못했습니다. 인터넷 연결을 확인하고 다시 눌러 주세요."}</div>`;
+          m.innerHTML = `<div class="msg err">${/closed/.test(e) ? "입력이 마감되었습니다. 선생님께 말해 주세요." : /bad_pick/.test(e) ? "사회·과학 과목을 다시 골라 주세요." : /invalid/.test(e) ? "링크가 바뀌었거나 지워졌습니다. 선생님께 새 링크를 요청해 주세요." : "제출하지 못했습니다. 인터넷 연결을 확인하고 다시 눌러 주세요."}</div>`;
           return;
         }
         const r = await sb.rpc("sr_score_get", { p_token: t });
