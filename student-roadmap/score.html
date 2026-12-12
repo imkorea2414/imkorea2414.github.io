@@ -35,6 +35,15 @@
   [hidden] { display: none !important; }
   input.wrong { grid-column: 1 / -1; font-size: 15px; text-align: left; padding: 9px 12px; margin-top: -2px; }
   select.pick { margin-top: 6px; font-size: 14px; padding: 7px 6px; text-align: left; }
+  .ch { grid-column: 1 / -1; display: grid; gap: 6px; }
+  .ch:empty { display: none; }
+  .chr { display: flex; align-items: center; gap: 4px; flex-wrap: wrap; }
+  .chr b { font-size: 14px; min-width: 38px; }
+  .chr button { width: auto; margin: 0; padding: 6px 0; min-width: 36px; font-size: 16px; font-weight: 600; border-radius: 8px; background: #fff; color: var(--ink); border: 1px solid var(--line); }
+  .chr button.blank { font-size: 13px; padding: 7px 8px; }
+  .chr button.on { background: var(--pri); color: #fff; border-color: var(--pri); }
+  .chr input { width: 64px; font-size: 14px; padding: 6px; margin: 0; }
+  .chl { font-size: 13px; color: var(--mute); }
   .hint { font-size: 13px; color: var(--mute); margin: 12px 2px 0; line-height: 1.5; }
   button { width: 100%; margin-top: 18px; font: inherit; font-size: 18px; font-weight: 700; padding: 15px; border: 0; border-radius: 12px; background: var(--pri); color: #fff; }
   button:disabled { opacity: .5; }
@@ -63,7 +72,7 @@
 <body>
 <main id="app"><p class="sub">불러오는 중…</p></main>
 <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.49.4/dist/umd/supabase.min.js"></script>
-<script src="config.js?v=47"></script>
+<script src="config.js?v=48"></script>
 <script>
 {
   const app = document.getElementById("app");
@@ -139,10 +148,10 @@
           ${SUBJ.map((s, i) => `<div class="row"><div><label class="subj" for="r${i}">${esc(s)}</label>${PICK[s] ? `<select class="pick" data-s="${s}" data-k="pick" aria-label="${s} 과목"><option value="">${SEL.includes(s) ? "선택과목 (해당 시험만)" : "과목 선택"}</option>${PICK[s].map((o) => `<option ${(v[s] || {}).pick === o ? "selected" : ""}>${esc(o)}</option>`).join("")}</select>` : ""}</div>
             <input id="r${i}" data-s="${s}" data-k="raw" inputmode="decimal" autocomplete="off" placeholder="점수" value="${esc((v[s] || {}).raw || "")}">
             <select data-s="${s}" data-k="grade" data-auto="${(v[s] || {}).auto ? 1 : ""}" aria-label="${s} 등급">${gopts((v[s] || {}).grade)}</select>
-            <input class="wrong" data-s="${s}" data-k="wrong" inputmode="numeric" autocomplete="off" aria-label="${s} 틀린 문항" placeholder="틀린 문항 번호 (예: 3, 7, 12)" value="${esc(wl((v[s] || {}).wrong))}"></div>`).join("")}
+            <input class="wrong" data-s="${s}" data-k="wrong" inputmode="numeric" autocomplete="off" aria-label="${s} 틀린 문항" placeholder="틀린 문항 번호 (예: 3, 7, 12)" value="${esc(wl((v[s] || {}).wrong))}"><div class="ch" data-ch="${s}"></div></div>`).join("")}
         </form>
         <p class="hint" id="gnote"></p>
-        <p class="hint">고등학생은 사회·과학 본 과목(통합사회·통합과학 또는 탐구 과목)을 고르세요. 중학생은 과목을 고르지 않아도 되고, 역사 점수는 한국사 칸에 넣어 주세요. 등급이 없는 시험은 점수만 넣으면 됩니다. 틀린 문항은 번호만 쉼표로 적어 주세요 (다 맞았으면 비워 두기). 등급을 모르면 '-', 시험을 안 본 과목은 등급 칸에서 '미응시'를 고르세요. 점수는 0~100 사이 숫자로 (예: 23.5).</p>
+        <p class="hint">고등학생은 사회·과학 본 과목(통합사회·통합과학 또는 탐구 과목)을 고르세요. 중학생은 과목을 고르지 않아도 되고, 역사 점수는 한국사 칸에 넣어 주세요. 등급이 없는 시험은 점수만 넣으면 됩니다. 틀린 문항은 번호를 쉼표로 적고, 아래에 나오는 칸에서 내가 고른 답(①~⑤)을 눌러 주세요. 못 풀고 넘긴 문항은 '비움', 기억이 안 나면 그냥 두면 됩니다 (다 맞았으면 비워 두기). 수학 주관식은 쓴 답을 숫자로 적어 주세요. 등급을 모르면 '-', 시험을 안 본 과목은 등급 칸에서 '미응시'를 고르세요. 점수는 0~100 사이 숫자로 (예: 23.5).</p>
         <div class="row2"><button id="go" type="button">${e ? "고친 내용 저장" : "제출하기"}</button>${e ? `<button id="del" type="button" class="sbtn del" style="flex:0 0 auto">이 시험 지우기</button>` : ""}</div>` : ""}
         <div id="m">${note || ""}</div>`;
       app.querySelectorAll("[data-ed]").forEach((b) => (b.onclick = () => { cur = b.dataset.ed; draw(); scrollTo(0, app.querySelector("h2:last-of-type").offsetTop - 10); }));
@@ -193,8 +202,24 @@
       const dim = () => app.querySelectorAll('select[data-k="grade"]').forEach((g) => { const ab = g.value === "미응시"; app.querySelectorAll(`#f [data-s="${g.dataset.s}"]`).forEach((el) => { if (el !== g) { el.disabled = ab; if (ab) el.classList.remove("bad"); } }); });
       app.querySelectorAll('select[data-k="grade"]').forEach((g) => g.addEventListener("change", dim));
       dim();
+      // 틀린 문항마다 고른 답 (①~⑤ / 비움 / 수학 주관식 숫자)
+      const CH = {}; SUBJ.forEach((s) => (CH[s] = { ...(((v[s] || {}).chosen) || {}) }));
+      const nums = (s) => { const w = app.querySelector(`#f [data-s="${s}"][data-k="wrong"]`); return [...new Set((w.value.match(/\d{1,2}/g) || []).map(Number).filter((n) => n >= 1 && n <= 60))].sort((a, b) => a - b); };
+      const drawCh = (s) => {
+        const box = app.querySelector(`[data-ch="${s}"]`), w = app.querySelector(`#f [data-s="${s}"][data-k="wrong"]`);
+        if (!box) return;
+        const ns = w.disabled ? [] : nums(s);
+        box.innerHTML = ns.length ? `<span class="chl">내가 고른 답</span>` + ns.map((n) => { const c = CH[s][n] || ""; return `<div class="chr" data-no="${n}"><b>${n}번</b>${[1, 2, 3, 4, 5].map((k) => `<button type="button" data-c="${k}" class="${c === String(k) ? "on" : ""}" aria-label="${n}번 ${k}번 고름">${"①②③④⑤"[k - 1]}</button>`).join("")}<button type="button" data-c="비움" class="blank ${c === "비움" ? "on" : ""}">비움</button>${s === "수학" ? `<input inputmode="numeric" maxlength="3" placeholder="주관식" aria-label="${n}번 주관식 답" value="${/^\d+$/.test(c) && !/^[1-5]$/.test(c) ? esc(c) : ""}">` : ""}</div>`; }).join("") : "";
+        box.querySelectorAll(".chr").forEach((r) => {
+          const n = r.dataset.no;
+          r.querySelectorAll("button").forEach((b) => (b.onclick = () => { CH[s][n] = CH[s][n] === b.dataset.c ? "" : b.dataset.c; drawCh(s); }));
+          const ip = r.querySelector("input"); if (ip) ip.oninput = () => { ip.value = ip.value.replace(/\D/g, "").slice(0, 3); CH[s][n] = ip.value; r.querySelectorAll("button").forEach((b) => b.classList.toggle("on", b.dataset.c === ip.value)); };
+        });
+      };
+      SUBJ.forEach((s) => { app.querySelector(`#f [data-s="${s}"][data-k="wrong"]`).addEventListener("input", () => drawCh(s)); drawCh(s); });
+      app.querySelectorAll('select[data-k="grade"]').forEach((g) => g.addEventListener("change", () => drawCh(g.dataset.s)));
       const msg = (h) => (document.getElementById("m").innerHTML = h);
-      const err = (e) => /closed/.test(e) ? "입력이 꺼져 있습니다. 선생님께 말해 주세요." : /bad_exam/.test(e) ? "시험 정보(종류·연도·월·학년)를 다시 확인해 주세요." : /bad_date/.test(e) ? "시험 본 날짜를 다시 확인해 주세요 (오늘 이후는 안 됩니다)." : /dup_exam/.test(e) ? "같은 시험이 이미 있습니다. 위 목록에서 그 시험을 '고치기'로 열어 주세요." : /bad_wrong/.test(e) ? "틀린 문항 번호를 다시 확인해 주세요 (예: 3, 7, 12)." : /bad_pick/.test(e) ? "사회·과학 과목을 다시 골라 주세요." : /invalid/.test(e) ? "링크가 바뀌었거나 지워졌습니다. 선생님께 새 링크를 요청해 주세요." : "저장하지 못했습니다. 인터넷 연결을 확인하고 다시 눌러 주세요.";
+      const err = (e) => /closed/.test(e) ? "입력이 꺼져 있습니다. 선생님께 말해 주세요." : /bad_exam/.test(e) ? "시험 정보(종류·연도·월·학년)를 다시 확인해 주세요." : /bad_date/.test(e) ? "시험 본 날짜를 다시 확인해 주세요 (오늘 이후는 안 됩니다)." : /dup_exam/.test(e) ? "같은 시험이 이미 있습니다. 위 목록에서 그 시험을 '고치기'로 열어 주세요." : /bad_wrong/.test(e) ? "틀린 문항 번호를 다시 확인해 주세요 (예: 3, 7, 12)." : /bad_chosen/.test(e) ? "고른 답을 다시 확인해 주세요 (①~⑤, 비움, 주관식은 숫자)." : /bad_pick/.test(e) ? "사회·과학 과목을 다시 골라 주세요." : /invalid/.test(e) ? "링크가 바뀌었거나 지워졌습니다. 선생님께 새 링크를 요청해 주세요." : "저장하지 못했습니다. 인터넷 연결을 확인하고 다시 눌러 주세요.";
       const del = document.getElementById("del");
       if (del) del.onclick = async () => {
         if (!del.dataset.sure) { del.dataset.sure = 1; del.textContent = "정말 지울까요? 한 번 더 누르기"; return; }
@@ -226,6 +251,7 @@
           if (PICK[s] && (mid() || (SEL.includes(s) && !needSel(meta())))) x.pick = "";
           if (PICK[s] && !SEL.includes(s) && !mid() && (x.raw || x.grade || x.wrong) && !x.pick) { q("pick").classList.add("bad"); nopick = true; }
         });
+        SUBJ.forEach((s) => { const ch = {}; if (vals[s].wrong) nums(s).forEach((n) => { const c = String(CH[s][n] || "").trim(); if (/^(\d{1,3}|비움)$/.test(c)) ch[n] = c; }); if (Object.keys(ch).length) vals[s].chosen = ch; });
         if (bad) return msg(`<div class="msg err">빨간 칸을 확인해 주세요. 점수는 0~100, 틀린 문항은 1~60 사이 번호만 넣을 수 있습니다.</div>`);
         if (nopick) return msg(`<div class="msg err">사회·과학은 어떤 과목을 봤는지 골라 주세요 (빨간 칸).</div>`);
         if (!any) return msg(`<div class="msg err">점수를 하나 이상 넣어 주세요.</div>`);
