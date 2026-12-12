@@ -54,13 +54,19 @@
   // ── 진학 경로 ──
   const PATHS = {
     ged_csat: {
-      name: "검정고시 + 수능(정시)", short: "검정·정시", ged: true,
+      name: "정시", short: "정시", ged: true,
       desc: "고졸 검정고시로 학력을 얻고, 수능 점수로 정시에 지원하는 길입니다. 성적 하나로 승부하므로 수능 과목 실력이 가장 중요합니다.",
       facts: [C.csat28, C.korhist, C.jungsi3, C.susiBlock, C.neis, C.dream],
       todo: [d("고졸 검정고시는 수능 원서 전에 끝내 두고, 그 뒤로는 수능 과목에 시간을 모읍니다."), d("6월·9월 모의평가를 꼭 보고, 점수로 지원 가능한 대학 범위를 정합니다."), d("수시를 함께 쓰려면 수시 합격 시 정시에 못 가는 점을 생각해 '정시보다 확실히 좋은 대학'만 씁니다.")],
     },
+    ged_susi0: {
+      name: "검정고시 (수시)", short: "검정·수시", ged: true, susi: true, nomin: true,
+      desc: "검정고시 성적을 내신처럼 쓰는 교과전형, 학생부 대신 대체서식·청소년생활기록부로 보는 종합전형에 수능 최저학력기준이 없는 전형 위주로 지원하는 길입니다. 검정고시 점수와 활동 기록이 가장 중요합니다.",
+      facts: [C.susi6, C.gedConv, C.subDoc, C.yrecUnis, C.yrecReg, C.yrecRange, C.yrecGed, C.noSelfIntro, C.noLocal, C.gedTrack, C.gedOK, C.neis],
+      todo: [d("검정고시는 '합격'보다 '높은 점수'가 중요합니다. 대학 환산 기준(예: 100점=3등급)을 보고 목표 점수를 과목별로 정합니다."), d("수능 최저학력기준이 없는 대학·전형을 먼저 찾아 지원 후보로 정합니다(모집요강에서 확인)."), d("종합전형을 쓸 학생은 꿈드림에 일찍 등록해, 희망 전공과 이어지는 프로그램에 3회기 이상 꾸준히 참여하고 소감문을 남깁니다."), d("지원할 대학 6곳을 정한 뒤, 대학마다 검정고시 환산 방식·대체서식·면접 여부를 표로 정리합니다.")],
+    },
     ged_susi: {
-      name: "검정고시 + 수시", short: "검정·수시", ged: true, susi: true,
+      name: "검정고시 + 수능최저 (수시)", short: "검정·수시(최저)", ged: true, susi: true,
       desc: "검정고시 성적을 내신처럼 쓰는 교과전형, 학생부 대신 대체서식·청소년생활기록부로 보는 종합전형, 논술전형에 지원하는 길입니다. 수능 최저학력기준을 맞추는 것도 함께 준비합니다.",
       facts: [C.susi6, C.gedConv, C.subDoc, C.yrecUnis, C.yrecReg, C.yrecRange, C.yrecGed, C.minGrade, C.noShow, C.noSelfIntro, C.noLocal, C.gedTrack, C.gedOK, C.neis],
       todo: [d("검정고시는 '합격'보다 '높은 점수'가 중요합니다. 대학 환산 기준(예: 100점=3등급)을 보고 목표 점수를 과목별로 정합니다."), d("종합전형을 쓸 학생은 꿈드림에 일찍 등록해, 희망 전공과 이어지는 프로그램에 3회기 이상 꾸준히 참여하고 소감문을 남깁니다."), d("지원할 대학 6곳을 정한 뒤, 대학마다 검정고시 환산 방식·대체서식·수능 최저를 표로 정리합니다.")],
@@ -309,12 +315,12 @@
       let maj;
       if (ph === "c") maj = `${m ? m.name + " " : "진로 "}탐색: 입문 책·영상${topic ? `, 탐구 주제 정하기 (예: ${topic})` : ""}`;
       else if (ph === "g") maj = `탐구 활동 1개 3회기 이상 + 소감문${m ? ` (${m.acts[0]})` : ""}`;
-      else if (ph === "r") maj = susi ? "활동 마무리(8월 31일까지 기록), 지원 대학 6곳 표 (환산 방식·수능최저)" : "지원 대학 정리, 6월 모의평가로 목표 조정";
+      else if (ph === "r") maj = susi ? `활동 마무리(8월 31일까지 기록), 지원 대학 6곳 표 (${P.nomin ? "환산 방식·수능최저 없는 전형" : "환산 방식·수능최저"})` : "지원 대학 정리, 6월 모의평가로 목표 조정";
       else maj = susi ? "9월 수시 원서, 대체서식·면접 준비" : "정시 지원 대학 정리";
       if (susi && p.s <= ym2n(`${Y - 1}-02`) && p.e >= ym2n(`${Y - 1}-02`)) maj += ` · 꿈드림 등록 (${Y - 1}년 2월 28일까지)`;
       if (gedRow) {
         const ex = n2ym(gedUntil);
-        return `<tr><th>${esc(p.label)}</th><td colspan="4" class="tged">고졸 검정고시 집중 (${+ex.slice(0, 4)}년 ${+ex.slice(5)}월 시험${t.path === "ged_susi" ? ", 교과전형 환산을 생각해 높은 점수 목표" : ""})${core.length ? ` · 시험 뒤 ★ ${core.map(esc).join("·")}부터` : ""}</td><td>${esc(maj)}</td></tr>`;
+        return `<tr><th>${esc(p.label)}</th><td colspan="4" class="tged">고졸 검정고시 집중 (${+ex.slice(0, 4)}년 ${+ex.slice(5)}월 시험${/^ged_susi/.test(t.path) ? ", 교과전형 환산을 생각해 높은 점수 목표" : ""})${core.length ? ` · 시험 뒤 ★ ${core.map(esc).join("·")}부터` : ""}</td><td>${esc(maj)}</td></tr>`;
       }
       if (P.school && ph !== "f") return `<tr><th>${esc(p.label)}</th><td colspan="4" class="tged">학교 수업·내신 (5등급제), 방학에 ★ ${core.map(esc).join("·")} 수능 개념 보충</td><td>${esc(maj)}</td></tr>`;
       return `<tr><th>${esc(p.label)}</th>${["국어", "수학", "영어", "탐구"].map((s) => `<td>${cell(s, ph)}</td>`).join("")}<td>${esc(maj)}</td></tr>`;
@@ -397,7 +403,7 @@
     const focusList = mj ? mj.core.map((s) => (s === "통합사회" ? "사회" : s === "통합과학" ? "과학" : s)) : F.focus;
     const focus = (s) => focusList.includes(s);
     segs.forEach((g, i) => {
-      if (needGed && g.from < gedUntil) { blocks.push({ seg: i, subject: "*", text: `고졸 검정고시 집중 (${gedUntil.slice(0, 4)}년 ${+gedUntil.slice(5)}월 시험${t.path === "ged_susi" ? ", 높은 점수 목표" : ""})`, level: "focus" }); }
+      if (needGed && g.from < gedUntil) { blocks.push({ seg: i, subject: "*", text: `고졸 검정고시 집중 (${gedUntil.slice(0, 4)}년 ${+gedUntil.slice(5)}월 시험${/^ged_susi/.test(t.path) ? ", 높은 점수 목표" : ""})`, level: "focus" }); }
       else if (P.school && g.from < schoolStart) { blocks.push({ seg: i, subject: "*", text: "복학 준비: 복학 학년 교과 진도 따라잡기", level: "base" }); }
       else {
         const last = g.to >= `${Y - 1}-09`, exam = g.from >= `${Y - 1}-01`;

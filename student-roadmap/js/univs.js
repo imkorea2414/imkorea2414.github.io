@@ -140,13 +140,18 @@
       let key = x.res && x.res.eq ? x.res.eq.g : 9; // 학교 내신과 비교할 수 없는 대학은 뒤로
       const why = [];
       if (x.res && x.res.eq) why.push(`검정고시가 학교 내신 ${x.res.eq.txt} 정도로 계산`);
-      if (x.u.csatNone && weak) { key -= 1.5; why.push("수능최저 없음"); }
+      const nomin = t && t.path === "ged_susi0";
+      if (x.u.csatNone && (weak || nomin)) { key -= nomin ? 3 : 1.5; why.push(nomin ? "수능최저 없음 (진학 경로와 맞음)" : "수능최저 없음"); }
       if (/거점|국립/.test(goal) && x.u.grp === "거점국립대") { key -= 0.5; why.push("진학 목표(국립대)와 맞음"); }
       if (/수도권/.test(goal) && x.u.grp === "수도권") { key -= 0.5; why.push("진학 목표(수도권)와 맞음"); }
       return { ...x, key, why };
     }).sort((a, b) => a.key - b.key);
   }
 
+  // 간호학과를 고르지 않은 학생에게는 간호학과 문장을 빼고 보여 준다
+  const noNurse = (s) => String(s || "").split(/(?<=\.)\s+/).filter((x) => !/간호/.test(x)).join(" ").trim();
+  // 수능최저 글에서 간호 숫자만 뺀다 (간호 기준만 있는 글은 그대로 둔다)
+  const csatNoNurse = (s) => String(s || "").replace(/간호 (\d+개 합 )?\d+(~\d+)?, /g, "").replace(/, 간호 (\d+개 합 )?\d+(~\d+)?/g, "").replace(/·간호 등/g, " 등");
   function section(t, r) {
     if (!t || !/ged|alt_none/.test(t.path || "")) return "";
     const ged = gedOf(r);
@@ -167,16 +172,16 @@
       const result = !rs ? "-" : `${esc(rs.txt)}${rs.eq && !/등급$/.test(rs.txt) ? `<br><b>학교 내신 ${esc(rs.eq.txt)}</b>` : ""}${rs.fail && rs.fail.length ? `<br><span class="lv-risk">60점 미만: ${esc(rs.fail.join("·"))}</span>` : ""}${rs.miss && rs.miss.length ? `<br><small class="mute">점수 없음: ${esc(rs.miss.join("·"))}</small>` : ""}`;
       return `<tr${top.has(u.k) ? ' class="hl"' : ""}><th>${top.has(u.k) ? '<span class="tag sm">추천</span> ' : ""}${esc(u.name)}<br><small class="mute">${esc(u.grp)} · ${esc(u.where)}</small></th>
         <td>${esc(u.jt)}<br><small class="mute">${esc(u.how)}</small>${u.warn ? `<br><small class="lv-risk">${esc(u.warn)}</small>` : ""}</td>
-        <td>${result}</td><td>${esc(u.csat)}</td><td>${u.nurse ? "간호학과 있음" : ""}${nurse && u.hosp ? `<br><small><b>자대병원</b> ${hospTxt(u.hosp)}</small>` : ""}${u.other ? `${u.nurse ? "<br>" : ""}<small>${esc(u.other)}</small>` : ""}${top.has(u.k) && x.why.length ? `<br><small class="mute">추천 이유: ${esc(x.why.join(", "))}</small>` : ""}</td>
+        <td>${result}</td><td>${esc(nurse ? u.csat : csatNoNurse(u.csat))}</td><td>${nurse ? `${u.nurse ? "간호학과 있음" : ""}${u.hosp ? `<br><small><b>자대병원</b> ${hospTxt(u.hosp)}</small>` : ""}${u.other ? `${u.nurse ? "<br>" : ""}<small>${esc(u.other)}</small>` : ""}` : (noNurse(u.other) ? `<small>${esc(noNurse(u.other))}</small>` : "")}${top.has(u.k) && x.why.length ? `<br><small class="mute">추천 이유: ${esc(x.why.join(", "))}</small>` : ""}</td>
         <td class="tsrcc"><a href="${esc(u.url)}" target="_blank" rel="noopener">2027 수시 모집요강</a> ${esc(u.pages)}</td></tr>`;
     }).join("");
     const subjInputs = ["국어", "수학", "영어", "사회", "과학", "도덕", "한국사"].map((s) => `<label>${s}<input type="number" min="0" max="100" data-s="${s}" value="${ged && ged[s] != null ? ged[s] : ""}"></label>`).join("");
     return `<h3>추천 대학과 검정고시 환산 점수</h3>
       <p>${ged ? `이 학생 고졸 검정고시 점수(과목별 최고점): <b>${esc(gedTxt)}</b>` : "리포트에 고졸 검정고시 점수가 없어 환산하지 못했습니다. 아래 칸에 점수를 넣어 계산해 볼 수 있습니다."}${nurse ? " · 희망 학과가 간호학과라 간호학과가 있는 대학만 보여 줍니다." : ""}</p>
       ${failAll ? `<p class="tnote lv-risk">아직 60점 미만 과목이 있습니다. 교과전형은 원서 접수 전에 검정고시에 합격해야 지원할 수 있습니다 (예: 충남대 요강 p.21 '원서접수 이전에 합격한 자에 한함'). 그래서 지금은 '추천'을 붙이지 않았습니다. 아래 '다른 점수로 계산해 보기'에 목표 점수를 넣어 보세요.</p>` : ""}
-      <div class="tw"><table class="ttab tuniv" data-track="${esc(tr)}" data-nurse="${nurse ? 1 : ""}"><thead><tr><th>대학</th><th>검정고시로 지원할 수 있는 교과전형 · 환산 방법</th><th>이 학생 환산</th><th>수능최저</th><th>학과</th><th>근거</th></tr></thead><tbody>${rows}</tbody></table></div>
+      <div class="tw"><table class="ttab tuniv" data-track="${esc(tr)}" data-nurse="${nurse ? 1 : ""}"><thead><tr><th>대학</th><th>검정고시로 지원할 수 있는 교과전형 · 환산 방법</th><th>이 학생 환산</th><th>수능최저</th><th>${nurse ? "학과" : "참고"}</th><th>근거</th></tr></thead><tbody>${rows}</tbody></table></div>
       <details class="ucalc noprint"><summary>다른 점수로 계산해 보기 (목표 점수 넣기)</summary><div class="ucin">${subjInputs}</div><div class="ucout"></div></details>
-      <p class="tnote"><b>교과전형에 검정고시로 지원할 수 없는 대학</b> (같은 2027학년도 요강 확인): ${NOT_OK.map((x) => `<a href="${esc(x.url)}" target="_blank" rel="noopener">${esc(x.name)}</a>(${esc(x.pages)}) — ${esc(x.why)}${nurse && x.hosp ? ` (자대병원: ${hospTxt(x.hosp)})` : ""}`).join(" / ")}</p>
+      <p class="tnote"><b>교과전형에 검정고시로 지원할 수 없는 대학</b> (같은 2027학년도 요강 확인): ${NOT_OK.map((x) => `<a href="${esc(x.url)}" target="_blank" rel="noopener">${esc(x.name)}</a>(${esc(x.pages)}) — ${esc(nurse ? x.why : noNurse(x.why))}${nurse && x.hosp ? ` (자대병원: ${hospTxt(x.hosp)})` : ""}`).join(" / ")}</p>
       <p class="tnote">환산 방법·수능최저는 각 대학 <b>2027학년도</b> 수시 모집요강 기준입니다(학생 목표 학년도 요강은 해마다 바뀌니 다시 확인). '이 학생 환산'은 요강의 산출식으로 계산한 값이고, '학교 내신 ○등급'은 같은 요강의 학교 내신 등급별 점수와 비교한 것입니다. <span class="tsrc d">리뉴젠 제안</span> '추천'은 환산 결과·수능최저 유무·진학 목표로 정한 참고용 순서이며 합격 가능성이 아닙니다. 확인한 대학만 넣었습니다(${UNIVS.length + NOT_OK.length}곳).${nurse ? " 자대병원(대학 부속·소속 병원)은 모집요강이 아니라 각 대학·병원 공식 누리집 기준이며, 학생 실습 병원과는 다를 수 있습니다." : ""}</p>`;
   }
   // '다른 점수로 계산해 보기': 입력하면 대학별 결과 다시 계산
