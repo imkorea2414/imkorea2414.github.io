@@ -156,29 +156,26 @@
   function ipgBlock(t, M, list) {
     const I = window.SRI;
     if (!I) return "";
-    const gs = I.groupsOf(t, M);
-    if (!gs.length) return "";
+    const mt = I.matcher(t, M);
+    if (!mt) return "";
     const n2 = (v) => (v == null ? "" : String(v));
-    const gedOK = (u, r) => { if (!/^교과/.test(r.t)) return false; const m = /\((.+)\)/.exec(r.t); return !m || u.jt.includes(m[1].replace(/^학생부/, "")); };
+    const gedOK = (u, r) => { if (!u || !/^교과/.test(r.t)) return false; const m = /\((.+)\)/.exec(r.t); return !m || u.jt.includes(m[1].replace(/^학생부/, "")); };
+    const rowHTML = (name, href, rows, u, eq) => rows.map((r, i) => {
+      const ok = gedOK(u, r), lim = r.cut != null ? +r.cut : r.avg != null ? +r.avg : null;
+      let cmp = "";
+      if (ok && eq != null && lim != null) cmp = eq <= lim + 0.005 ? `<span class="lv-good">환산 ${eq.toFixed(2)}등급 · 컷 안</span>` : `<span class="lv-risk">환산 ${eq.toFixed(2)}등급 · ${(eq - lim).toFixed(2)}등급 부족</span>`;
+      return `<tr${ok ? ' class="hl"' : ""}>${i === 0 ? `<th rowspan="${rows.length}">${esc(name)}<br><a class="tsrcc" href="${esc(href)}" target="_blank" rel="noopener">${I.YEAR} 입시결과</a></th>` : ""}<td>${esc(r.t)}${ok ? ' <span class="tag sm">검정고시 지원</span>' : ""}</td><td>${esc(r.d)}${r.note ? ` <small class="mute">${esc(r.note)}</small>` : ""}</td><td>${n2(r.q)}</td><td>${r.rate != null ? esc(r.rate) + ":1" : ""}</td><td>${esc(r.fill ?? "")}</td><td>${n2(r.avg)}</td><td>${r.p50 != null ? n2(r.p50) : ""}</td><td>${r.cut != null ? `${n2(r.cut)} <small class="mute">${esc(r.cl)}</small>` : ""}</td><td>${n2(r.low)}</td><td>${cmp}</td></tr>`;
+    }).join("");
     let body = "";
-    const pend = [];
-    list.forEach((x) => {
-      const u = x.u, rows = I.rowsFor(u.k, gs);
-      if (I.PENDING[u.k]) { pend.push(`<a href="${esc(I.PENDING[u.k].url)}" target="_blank" rel="noopener">${esc(u.name)}</a>`); return; }
-      if (!rows.length) return;
-      const eq = x.res && x.res.eq ? x.res.eq.g : null;
-      rows.forEach((r, i) => {
-        const ok = gedOK(u, r), lim = r.cut != null ? +r.cut : r.avg != null ? +r.avg : null;
-        let cmp = "";
-        if (ok && eq != null && lim != null) cmp = eq <= lim + 0.005 ? `<span class="lv-good">환산 ${eq.toFixed(2)}등급 · 컷 안</span>` : `<span class="lv-risk">환산 ${eq.toFixed(2)}등급 · ${(eq - lim).toFixed(2)}등급 부족</span>`;
-        body += `<tr${ok ? ' class="hl"' : ""}>${i === 0 ? `<th rowspan="${rows.length}">${esc(u.name)}<br><a class="tsrcc" href="${esc(I.SRC[u.k])}" target="_blank" rel="noopener">${I.YEAR} 입시결과</a></th>` : ""}<td>${esc(r.t)}${ok ? ' <span class="tag sm">검정고시 지원</span>' : ""}</td><td>${esc(r.d)}${r.note ? ` <small class="mute">${esc(r.note)}</small>` : ""}</td><td>${n2(r.q)}</td><td>${r.rate != null ? esc(r.rate) + ":1" : ""}</td><td>${esc(r.fill ?? "")}</td><td>${n2(r.avg)}</td><td>${r.p50 != null ? n2(r.p50) : ""}</td><td>${r.cut != null ? `${n2(r.cut)} <small class="mute">${esc(r.cl)}</small>` : ""}</td><td>${n2(r.low)}</td><td>${cmp}</td></tr>`;
-      });
-    });
-    if (!body && !pend.length) return "";
-    const gname = gs.map((g) => I.GROUPS[g].name).join("·");
-    return `<h3>희망 학과 전년도 입시결과 <small class="mute">${I.YEAR}학년도 수시 · ${esc(gname)}</small></h3>
-      ${body ? `<div class="tw"><table class="ttab tipg"><thead><tr><th>대학</th><th>전형</th><th>모집단위</th><th>모집</th><th>경쟁률</th><th>충원<br><small>(최종 예비)</small></th><th>평균</th><th>50%컷</th><th>컷</th><th>최저</th><th>이 학생과 비교</th></tr></thead><tbody>${body}</tbody></table></div>` : ""}
-      <p class="tnote">숫자는 각 대학이 공개한 ${I.YEAR}학년도 수시 입시결과의 <b>최종등록자 학생부 등급</b>(9등급제)입니다. 대학마다 공개하는 컷이 달라 '컷' 칸에 이름(70%·75%·80%컷, 커트라인)을 함께 적었고, 빈칸은 자료에 없는 항목입니다. 충북대는 경쟁률 칸이 없어 지원÷모집으로 계산했습니다. 전북대는 교과·종합을 '사회과학계열·생활과학계열'처럼 계열로 뽑아 계열 전체 결과이고, 제주대는 주요교과 등급입니다. '최저'는 합격(등록)한 학생 중 가장 낮은 등급입니다. <span class="tag sm">검정고시 지원</span> 줄은 검정고시로 지원할 수 있는 교과전형이고, '이 학생과 비교'는 위 표의 검정고시 환산(학교 내신 몇 등급 정도)을 그 컷과 견준 참고용입니다(종합전형은 서류 평가라 비교하지 않음). 수능최저는 위 표의 '수능최저' 칸(2027학년도 요강)을 보세요.${pend.length ? ` 아직 넣지 못한 대학: ${pend.join(", ")} (입학처 자료실에서 확인).` : ""}</p>`;
+    list.forEach((x) => { const rows = I.rowsFor(x.u.k, mt.re); if (rows.length) body += rowHTML(x.u.name, I.SRC[x.u.k], rows, x.u, x.res && x.res.eq ? x.res.eq.g : null); });
+    let more = "", nMore = 0;
+    I.others().forEach((un) => { const rows = I.rowsFor(un, mt.re); if (rows.length) { nMore++; more += rowHTML(un, I.MORE_SRC[un], rows, null, null); } });
+    if (!body && !more) return "";
+    const head = `<thead><tr><th>대학</th><th>전형</th><th>모집단위</th><th>모집</th><th>경쟁률</th><th>충원<br><small>(최종 예비)</small></th><th>평균</th><th>50%컷</th><th>컷</th><th>최저</th><th>이 학생과 비교</th></tr></thead>`;
+    return `<h3>희망 학과 전년도 입시결과 <small class="mute">${I.YEAR}학년도 수시 · ${esc(mt.name)}</small></h3>
+      ${body ? `<div class="tw"><table class="ttab tipg">${head}<tbody>${body}</tbody></table></div>` : ""}
+      ${more ? `<details class="ipgmore"${body ? "" : " open"}><summary>다른 대학 ${nMore}곳 입시결과 보기</summary><p class="tnote">아래 대학은 교과전형에 검정고시 출신이 지원할 수 있는지, 어떻게 환산하는지 앱에서 아직 확인하지 않았습니다. 지원 전에 그 대학 모집요강을 꼭 확인하세요. 교과는 대표 교과전형, 종합은 대표 종합전형 결과입니다.</p><div class="tw"><table class="ttab tipg">${head}<tbody>${more}</tbody></table></div></details>` : ""}
+      <p class="tnote">숫자는 각 대학이 공개한 ${I.YEAR}학년도 수시 입시결과의 <b>최종등록자 학생부 등급</b>(9등급제)입니다. 대학마다 공개하는 컷이 달라 '컷' 칸에 이름(70%·75%·80%컷, 커트라인)을 함께 적었고, 빈칸은 자료에 없는 항목입니다. 충북대는 경쟁률 칸이 없어 지원÷모집으로 계산했습니다. 전북대는 교과·종합을 '사회과학계열·생활과학계열'처럼 계열로 뽑아 계열 전체 결과이고, 제주대는 주요교과 등급입니다. '최저'는 합격(등록)한 학생 중 가장 낮은 등급입니다. <span class="tag sm">검정고시 지원</span> 줄은 검정고시로 지원할 수 있는 교과전형이고, '이 학생과 비교'는 위 표의 검정고시 환산(학교 내신 몇 등급 정도)을 그 컷과 견준 참고용입니다(종합전형은 서류 평가라 비교하지 않음). 수능최저는 위 표의 '수능최저' 칸(2027학년도 요강)을 보세요.</p>`;
   }
   function section(t, r) {
     if (!t || !/ged|alt_none/.test(t.path || "")) return "";
@@ -230,7 +227,8 @@
     if (!t || !/ged|alt_none/.test(t.path || "")) return [];
     const out = UNIVS.map((u) => ({ title: `${u.name} 2027학년도 수시 모집요강 (검정고시 성적 반영 ${u.pages})`, url: u.url }));
     const I = window.SRI, M = window.SRM ? window.SRM.find(t.major) : null;
-    if (I && I.groupsOf(t, M).length) Object.entries(I.SRC).forEach(([k, url]) => { const u = UNIVS.find((x) => x.k === k); if (u) out.push({ title: `${u.name} ${I.YEAR}학년도 수시 입시결과`, url }); });
+    if (I && I.matcher(t, M)) Object.entries(I.SRC).forEach(([k, url]) => { const u = UNIVS.find((x) => x.k === k); if (u) out.push({ title: `${u.name} ${I.YEAR}학년도 수시 입시결과`, url }); });
+    if (I && I.matcher(t, M)) Object.entries(I.MORE_SRC).forEach(([un, url]) => out.push({ title: `${un} ${I.YEAR}학년도 수시 입시결과`, url }));
     return out;
   }
 
