@@ -33,19 +33,17 @@
   .card.paper input { margin-top: 8px; }
   .pv { margin-top: 8px; font-size: 13px; color: var(--pri); }
   [hidden] { display: none !important; }
-  input.wrong { grid-column: 1 / -1; font-size: 15px; text-align: left; padding: 9px 12px; margin-top: -2px; }
   select.pick { margin-top: 6px; font-size: 14px; padding: 7px 6px; text-align: left; }
-  .ch { grid-column: 1 / -1; display: grid; gap: 6px; }
-  .ch:empty { display: none; }
-  .chr { display: flex; align-items: center; gap: 3px; flex-wrap: wrap; }
-  .chr b { font-size: 14px; min-width: 32px; }
-  .chr button { width: auto; margin: 0; padding: 6px 0; min-width: 33px; font-size: 16px; font-weight: 600; border-radius: 8px; background: #fff; color: var(--ink); border: 1px solid var(--line); }
-  .chr button.blank { font-size: 13px; padding: 7px 6px; }
-  .chr button.on { background: var(--pri); color: #fff; border-color: var(--pri); }
-  .chr button.gs { font-size: 13px; padding: 7px 6px; margin-left: 2px; border-style: dashed; color: var(--mute); }
-  .chr button.gs.on { background: #fff4e0; color: #9a5b00; border: 1px solid #e0a43a; }
-  .chr input { width: 64px; font-size: 14px; padding: 6px; margin: 0; }
-  .chl { font-size: 13px; color: var(--mute); }
+  .ch { grid-column: 1 / -1; display: grid; gap: 6px; margin-top: -2px; }
+  .chh, .chr { display: grid; grid-template-columns: 64px 1fr 52px 34px; gap: 6px; align-items: center; }
+  .ch.m .chh, .ch.m .chr { grid-template-columns: 64px 1fr 52px 52px 34px; }
+  .chh { font-size: 12px; color: var(--mute); padding: 0 2px; }
+  .chh span:nth-child(n+2) { text-align: center; }
+  .chr input, .chr select { font-size: 16px; padding: 8px 6px; margin: 0; text-align: center; }
+  .chr button { width: 100%; margin: 0; padding: 9px 0; font-size: 13px; font-weight: 600; border-radius: 9px; background: #fff; color: var(--mute); border: 1px dashed var(--line); }
+  .chr button.on { background: #fff4e0; color: #9a5b00; border: 1px solid #e0a43a; }
+  .chr button.bl.on { background: #e8efee; color: var(--pri); border-color: var(--pri); }
+  .chr button.rm { border: 0; background: none; font-size: 20px; color: #a9b4b1; padding: 4px 0; }
   .hint { font-size: 13px; color: var(--mute); margin: 12px 2px 0; line-height: 1.5; }
   button { width: 100%; margin-top: 18px; font: inherit; font-size: 18px; font-weight: 700; padding: 15px; border: 0; border-radius: 12px; background: var(--pri); color: #fff; }
   button:disabled { opacity: .5; }
@@ -74,7 +72,7 @@
 <body>
 <main id="app"><p class="sub">불러오는 중…</p></main>
 <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.49.4/dist/umd/supabase.min.js"></script>
-<script src="config.js?v=49"></script>
+<script src="config.js?v=50"></script>
 <script>
 {
   const app = document.getElementById("app");
@@ -150,10 +148,10 @@
           ${SUBJ.map((s, i) => `<div class="row"><div><label class="subj" for="r${i}">${esc(s)}</label>${PICK[s] ? `<select class="pick" data-s="${s}" data-k="pick" aria-label="${s} 과목"><option value="">${SEL.includes(s) ? "선택과목 (해당 시험만)" : "과목 선택"}</option>${PICK[s].map((o) => `<option ${(v[s] || {}).pick === o ? "selected" : ""}>${esc(o)}</option>`).join("")}</select>` : ""}</div>
             <input id="r${i}" data-s="${s}" data-k="raw" inputmode="decimal" autocomplete="off" placeholder="점수" value="${esc((v[s] || {}).raw || "")}">
             <select data-s="${s}" data-k="grade" data-auto="${(v[s] || {}).auto ? 1 : ""}" aria-label="${s} 등급">${gopts((v[s] || {}).grade)}</select>
-            <input class="wrong" data-s="${s}" data-k="wrong" inputmode="numeric" autocomplete="off" aria-label="${s} 틀린 문항" placeholder="틀린 문항 번호 (예: 3, 7, 12)" value="${esc(wl((v[s] || {}).wrong))}"><div class="ch" data-ch="${s}"></div></div>`).join("")}
+            <input type="hidden" data-s="${s}" data-k="wrong" value="${esc(wl((v[s] || {}).wrong))}"><div class="ch${s === "수학" ? " m" : ""}" data-ch="${s}"></div></div>`).join("")}
         </form>
         <p class="hint" id="gnote"></p>
-        <p class="hint">고등학생은 사회·과학 본 과목(통합사회·통합과학 또는 탐구 과목)을 고르세요. 중학생은 과목을 고르지 않아도 되고, 역사 점수는 한국사 칸에 넣어 주세요. 등급이 없는 시험은 점수만 넣으면 됩니다. 틀린 문항은 번호를 쉼표로 적고, 아래에 나오는 칸에서 내가 고른 답(①~⑤)을 눌러 주세요. 못 풀고 넘긴 문항은 '비움', 기억이 안 나면 그냥 두면 됩니다. 확실히 몰라서 찍은 문항은 '찍음'도 눌러 주세요 (다 맞았으면 비워 두기). 수학 주관식은 쓴 답을 숫자로 적어 주세요. 등급을 모르면 '-', 시험을 안 본 과목은 등급 칸에서 '미응시'를 고르세요. 점수는 0~100 사이 숫자로 (예: 23.5).</p>
+        <p class="hint">고등학생은 사회·과학 본 과목(통합사회·통합과학 또는 탐구 과목)을 고르세요. 중학생은 과목을 고르지 않아도 되고, 역사 점수는 한국사 칸에 넣어 주세요. 등급이 없는 시험은 점수만 넣으면 됩니다. 틀린 문항은 한 줄에 하나씩: 왼쪽 칸에 문항 번호, 오른쪽 칸에 내가 고른 답(①~⑤)을 넣어 주세요. 번호를 넣으면 아래에 새 줄이 생깁니다. 못 풀고 넘긴 문항은 '비움', 고른 답이 기억 안 나면 '-' 그대로 두면 됩니다. 확실히 몰라서 찍은 문항은 '찍음'을 눌러 주세요. 수학은 고른 답을 숫자로 적어 주세요 (주관식도 숫자로). 다 맞았으면 비워 두세요. 등급을 모르면 '-', 시험을 안 본 과목은 등급 칸에서 '미응시'를 고르세요. 점수는 0~100 사이 숫자로 (예: 23.5).</p>
         <div class="row2"><button id="go" type="button">${e ? "고친 내용 저장" : "제출하기"}</button>${e ? `<button id="del" type="button" class="sbtn del" style="flex:0 0 auto">이 시험 지우기</button>` : ""}</div>` : ""}
         <div id="m">${note || ""}</div>`;
       app.querySelectorAll("[data-ed]").forEach((b) => (b.onclick = () => { cur = b.dataset.ed; draw(); scrollTo(0, app.querySelector("h2:last-of-type").offsetTop - 10); }));
@@ -204,22 +202,59 @@
       const dim = () => app.querySelectorAll('select[data-k="grade"]').forEach((g) => { const ab = g.value === "미응시"; app.querySelectorAll(`#f [data-s="${g.dataset.s}"]`).forEach((el) => { if (el !== g) { el.disabled = ab; if (ab) el.classList.remove("bad"); } }); });
       app.querySelectorAll('select[data-k="grade"]').forEach((g) => g.addEventListener("change", dim));
       dim();
-      // 틀린 문항마다 고른 답 (①~⑤ / 비움 / 수학 주관식 숫자)
-      const CH = {}, GU = {}; SUBJ.forEach((s) => { CH[s] = { ...(((v[s] || {}).chosen) || {}) }; GU[s] = new Set((((v[s] || {}).guess) || []).map(String)); });
+      // 틀린 문항: 한 줄에 [문항 번호] [내가 고른 답 ①~⑤·비움 / 수학은 숫자] [찍음] [×]
+      const CH = {}, GU = {}, RW = {};
+      SUBJ.forEach((s) => {
+        const x = v[s] || {}, ch = x.chosen || {}, gu = (x.guess || []).map(String);
+        RW[s] = (Array.isArray(x.wrong) ? x.wrong : String(x.wrong || "").match(/\d{1,2}/g) || []).map((n) => ({ no: String(n), c: ch[n] || "", g: gu.includes(String(n)) }));
+      });
       const nums = (s) => { const w = app.querySelector(`#f [data-s="${s}"][data-k="wrong"]`); return [...new Set((w.value.match(/\d{1,2}/g) || []).map(Number).filter((n) => n >= 1 && n <= 60))].sort((a, b) => a - b); };
+      const sync = (s) => {
+        const box = app.querySelector(`[data-ch="${s}"]`), seen = {};
+        app.querySelector(`#f [data-s="${s}"][data-k="wrong"]`).value = RW[s].map((r) => r.no).filter(Boolean).join(" ");
+        CH[s] = {}; GU[s] = new Set();
+        RW[s].forEach((r, i) => {
+          const n = +r.no, bad = r.no !== "" && (n < 1 || n > 60 || seen[n]);
+          if (r.no !== "") seen[n] = 1;
+          const el = box && box.querySelector(`.chr[data-i="${i}"] .cno`); if (el) el.classList.toggle("bad", !!bad);
+          if (!r.no || bad) return;
+          if (r.c) CH[s][n] = r.c;
+          if (r.g) GU[s].add(String(n));
+        });
+      };
+      const rowHtml = (s, r, i) => {
+        const m = s === "수학", num = /^\d+$/.test(r.c) ? r.c : "";
+        const ans = m ? `<input class="cc" inputmode="numeric" maxlength="3" placeholder="고른 답" aria-label="${s} 고른 답" value="${esc(num)}"><button type="button" class="bl ${r.c === "비움" ? "on" : ""}">비움</button>`
+          : `<select class="cc" aria-label="${s} 고른 답"><option value="">-</option>${[1, 2, 3, 4, 5].map((k) => `<option value="${k}" ${r.c === String(k) ? "selected" : ""}>${"①②③④⑤"[k - 1]}</option>`).join("")}<option value="비움" ${r.c === "비움" ? "selected" : ""}>비움 (안 풂)</option></select>`;
+        return `<div class="chr" data-i="${i}"><input class="cno" inputmode="numeric" maxlength="2" placeholder="번호" aria-label="${s} 틀린 문항 번호" value="${esc(r.no)}">${ans}<button type="button" class="gs ${r.g ? "on" : ""}" aria-pressed="${r.g}">찍음</button><button type="button" class="rm" aria-label="이 줄 지우기">×</button></div>`;
+      };
       const drawCh = (s) => {
         const box = app.querySelector(`[data-ch="${s}"]`), w = app.querySelector(`#f [data-s="${s}"][data-k="wrong"]`);
         if (!box) return;
-        const ns = w.disabled ? [] : nums(s);
-        box.innerHTML = ns.length ? `<span class="chl">내가 고른 답</span>` + ns.map((n) => { const c = CH[s][n] || ""; return `<div class="chr" data-no="${n}"><b>${n}번</b>${[1, 2, 3, 4, 5].map((k) => `<button type="button" data-c="${k}" class="${c === String(k) ? "on" : ""}" aria-label="${n}번 ${k}번 고름">${"①②③④⑤"[k - 1]}</button>`).join("")}<button type="button" data-c="비움" class="blank ${c === "비움" ? "on" : ""}">비움</button><button type="button" data-g="1" class="gs ${GU[s].has(String(n)) ? "on" : ""}" aria-pressed="${GU[s].has(String(n))}" aria-label="${n}번 찍었음">찍음</button>${s === "수학" ? `<input inputmode="numeric" maxlength="3" placeholder="주관식" aria-label="${n}번 주관식 답" value="${/^\d+$/.test(c) && !/^[1-5]$/.test(c) ? esc(c) : ""}">` : ""}</div>`; }).join("") : "";
-        box.querySelectorAll(".chr").forEach((r) => {
-          const n = r.dataset.no;
-          r.querySelectorAll("button[data-c]").forEach((b) => (b.onclick = () => { CH[s][n] = CH[s][n] === b.dataset.c ? "" : b.dataset.c; drawCh(s); }));
-          r.querySelector("button[data-g]").onclick = () => { GU[s].has(n) ? GU[s].delete(n) : GU[s].add(n); drawCh(s); };
-          const ip = r.querySelector("input"); if (ip) ip.oninput = () => { ip.value = ip.value.replace(/\D/g, "").slice(0, 3); CH[s][n] = ip.value; r.querySelectorAll("button[data-c]").forEach((b) => b.classList.toggle("on", b.dataset.c === ip.value)); };
-        });
+        if (w.disabled) { box.innerHTML = ""; return; }
+        if (!RW[s].length || RW[s][RW[s].length - 1].no !== "") RW[s].push({ no: "", c: "", g: false });
+        const m = s === "수학";
+        box.innerHTML = `<div class="chh"><span>틀린 문항</span><span>내가 고른 답</span>${m ? "<span>비움</span>" : ""}<span>찍음</span><span></span></div>` + RW[s].map((r, i) => rowHtml(s, r, i)).join("");
+        const bindRow = (el) => {
+          const r = RW[s][+el.dataset.i], isLast = () => RW[s].indexOf(r) === RW[s].length - 1;
+          const no = el.querySelector(".cno"), cc = el.querySelector(".cc"), bl = el.querySelector(".bl");
+          no.oninput = () => {
+            no.value = no.value.replace(/\D/g, "").slice(0, 2); const wasLast = isLast() && r.no === "";
+            r.no = no.value; sync(s);
+            if (wasLast && r.no !== "") { RW[s].push({ no: "", c: "", g: false }); const k = RW[s].length - 1; box.insertAdjacentHTML("beforeend", rowHtml(s, RW[s][k], k)); bindRow(box.lastElementChild); }
+          };
+          const setC = (c) => { r.c = c; sync(s); };
+          if (m) {
+            cc.oninput = () => { cc.value = cc.value.replace(/\D/g, "").slice(0, 3); bl.classList.remove("on"); setC(cc.value); };
+            bl.onclick = () => { const on = r.c !== "비움"; cc.value = ""; bl.classList.toggle("on", on); setC(on ? "비움" : ""); };
+          } else cc.onchange = () => setC(cc.value);
+          el.querySelector(".gs").onclick = (ev) => { r.g = !r.g; ev.currentTarget.classList.toggle("on", r.g); ev.currentTarget.setAttribute("aria-pressed", r.g); sync(s); };
+          el.querySelector(".rm").onclick = () => { RW[s].splice(RW[s].indexOf(r), 1); drawCh(s); };
+        };
+        box.querySelectorAll(".chr").forEach(bindRow);
+        sync(s);
       };
-      SUBJ.forEach((s) => { app.querySelector(`#f [data-s="${s}"][data-k="wrong"]`).addEventListener("input", () => drawCh(s)); drawCh(s); });
+      SUBJ.forEach((s) => drawCh(s));
       app.querySelectorAll('select[data-k="grade"]').forEach((g) => g.addEventListener("change", () => drawCh(g.dataset.s)));
       const msg = (h) => (document.getElementById("m").innerHTML = h);
       const err = (e) => /closed/.test(e) ? "입력이 꺼져 있습니다. 선생님께 말해 주세요." : /bad_exam/.test(e) ? "시험 정보(종류·연도·월·학년)를 다시 확인해 주세요." : /bad_date/.test(e) ? "시험 본 날짜를 다시 확인해 주세요 (오늘 이후는 안 됩니다)." : /dup_exam/.test(e) ? "같은 시험이 이미 있습니다. 위 목록에서 그 시험을 '고치기'로 열어 주세요." : /bad_wrong/.test(e) ? "틀린 문항 번호를 다시 확인해 주세요 (예: 3, 7, 12)." : /bad_chosen/.test(e) ? "고른 답을 다시 확인해 주세요 (①~⑤, 비움, 주관식은 숫자)." : /bad_pick/.test(e) ? "사회·과학 과목을 다시 골라 주세요." : /invalid/.test(e) ? "링크가 바뀌었거나 지워졌습니다. 선생님께 새 링크를 요청해 주세요." : "저장하지 못했습니다. 인터넷 연결을 확인하고 다시 눌러 주세요.";
