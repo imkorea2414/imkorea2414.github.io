@@ -84,7 +84,7 @@
 <body>
 <main id="app"><p class="sub">불러오는 중…</p></main>
 <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.49.4/dist/umd/supabase.min.js"></script>
-<script src="config.js?v=51"></script>
+<script src="config.js?v=52"></script>
 <script>
 {
   const app = document.getElementById("app");
@@ -144,6 +144,7 @@
   else {
     const sb = supabase.createClient(window.SR_CONFIG.url, window.SR_CONFIG.key, { auth: { persistSession: false } });
     let D = null, cur = null; // cur: 고치는 기록 (없으면 새 시험)
+    let openE = new URLSearchParams(location.search).get("e"); // 선생님 화면의 '고치기': 이 시험을 고치는 상태로 열기
     let restored = false, OV = {}; // OV[과목] = 이 과목만 다른 시험이면 그 시험 정보
     let saveDraft = () => {}, dT = 0;
     const kick = () => { clearTimeout(dT); dT = setTimeout(() => saveDraft(), 300); };
@@ -152,7 +153,9 @@
     const load = (note) => sb.rpc("sr_my_get", { p_token: t }).then(({ data, error }) => {
       if (error) return fail("잠시 후 다시 열어 주세요.");
       if (!data) return fail("링크가 올바르지 않거나 바뀌었습니다. 선생님께 새 링크를 요청해 주세요.");
-      D = data; draw(note);
+      D = data;
+      if (openE) { if (D.entries.some((x) => x.id === openE)) { cur = openE; restored = true; } openE = null; draw(note); const h = app.querySelector("h2:last-of-type"); if (cur && h) scrollTo(0, h.offsetTop - 10); return; }
+      draw(note);
     });
     const draw = (note) => {
       const ny = new Date().getFullYear();
@@ -263,7 +266,12 @@
         const gn = document.getElementById("gnote");
         if (gn) gn.innerHTML = /중[123]/.test(curExam) ? "" : `등급은 원점수로 자동으로 매겨요 (영어·한국사는 절대평가 기준, 다른 과목은 그 시험 등급컷 기준).${miss.length ? ` <b>${esc(miss.join("·"))}</b>은 이 시험 등급컷이 아직 없어서 비워 둡니다. 알면 직접 골라도 되고, 선생님이 등급컷을 넣으면 자동으로 채워집니다.` : ""}`;
       };
-      app.querySelectorAll('#f [data-k="raw"], #f select.pick').forEach((el) => el.addEventListener("input", autoGrade));
+      // 점수를 고치면(선생님이 고칠 때 포함) 등급컷이 있는 과목은 등급도 새 점수로 다시 매긴다
+      app.querySelectorAll('#f [data-k="raw"], #f select.pick').forEach((el) => el.addEventListener("input", () => {
+        const sj = el.dataset.s, gs = app.querySelector(`#f select[data-s="${sj}"][data-k="grade"]`), pk = app.querySelector(`#f select.pick[data-s="${sj}"]`), ex = OV[sj] ? label(OV[sj]) : curExam;
+        if (gs && gs.value !== "미응시" && gradeOf(CUTS[ex] || {}, ex, sj, pk && pk.style.display !== "none" ? pk.value : "", app.querySelector(`#f [data-s="${sj}"][data-k="raw"]`).value.trim())) gs.dataset.auto = "1";
+        autoGrade();
+      }));
       app.querySelectorAll('#f select[data-k="grade"]').forEach((el) => el.addEventListener("change", () => { el.dataset.auto = ""; autoGrade(); }));
       app.querySelectorAll(".exam select, .exam input").forEach((el) => el.addEventListener("input", shape));
       shape();
