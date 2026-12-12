@@ -146,7 +146,9 @@
   function subjCard(x) {
     const li = (a) => `<ul>${arr(a).map((y) => `<li>${esc(y)}</li>`).join("")}</ul>`;
     const lv = LVL[x.level] ? x.level : "watch";
-    return `<div class="sj sj-${lv}"><div class="sjh"><b>${esc(x.name)}</b><span class="sjl">${LVL[lv]}</span></div>
+    const pr = +x.priority > 0 ? `<span class="sjp">${+x.priority}순위</span>` : "";
+    const st = x.stage ? `<span class="sjs">${esc(x.stage)}</span>` : "";
+    return `<div class="sj sj-${lv}"><div class="sjh"><b>${pr}${esc(x.name)}</b><span>${st}<span class="sjl">${LVL[lv]}</span></span></div>
       ${x.now ? `<p class="sjn">${esc(x.now)}</p>` : ""}
       ${x.why ? `<div class="sjk">진단</div><p>${esc(x.why)}</p>` : ""}
       ${arr(x.steps).length ? `<div class="sjk">보완 방법</div>${li(x.steps)}` : ""}
@@ -211,7 +213,7 @@
     if (tr && arr(tr.labels).length && arr(tr.series).length) {
       h += sec(tr.title || "성적 추이", `<div class="fig" data-trend="1"><svg></svg></div><div class="legend">${arr(tr.series).map((s, i) => `<span><i style="background:${COLORS[i % COLORS.length]}"></i>${esc(s.name)}</span>`).join("")}</div>`);
     }
-    if (arr(r.subjects).length) h += sec("과목별 진단과 보완 방법", `<div class="subj">${arr(r.subjects).map(subjCard).join("")}</div>`);
+    if (arr(r.subjects).length) h += sec("과목별 진단과 보완 방법", `<div class="subj">${arr(r.subjects).slice().sort((p, q) => (+p.priority || 99) - (+q.priority || 99)).map(subjCard).join("")}</div>`);
     { const dg = diagSec(r.diag); if (dg) h += sec("모의고사 문항 진단", dg); }
     if (arr(r.context).length) h += sec("입시 변화와 이 학생에게 주는 의미", `<ul class="ana">${arr(r.context).map((a) => `<li><b>${esc(a.head)}</b> ${esc(a.body)}</li>`).join("")}</ul>`);
     if (arr(r.actions).length) h += sec("보완 실행 계획", `<div class="acts">${arr(r.actions).map((a) => `<div class="act"><div class="w">${esc(a.when)}</div><b>${esc(a.title)}</b>${li(a.items)}</div>`).join("")}</div>`);
