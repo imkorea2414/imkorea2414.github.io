@@ -17,7 +17,7 @@ PAGE = """<!DOCTYPE html><html lang="ko"><head><meta charset="utf-8">
 <link rel="stylesheet" href="{root}/css/app.css"><link rel="stylesheet" href="{root}/css/report.css">
 <style>body{{font-family:Pretendard,"Noto Sans CJK KR","Noto Sans KR","Apple SD Gothic Neo","Malgun Gothic",sans-serif}}</style>
 </head><body><main class="main"><div class="wrap" id="rp"></div></main>
-<script src="{root}/js/report.js"></script><script src="{root}/js/majors.js"></script><script src="{root}/js/ipgyeol.js"></script><script src="{root}/js/univs.js"></script><script src="{root}/js/tracks.js"></script></body></html>"""
+<script src="{root}/js/report.js"></script><script src="{root}/js/majors.js"></script><script src="{root}/js/ipgyeol.js"></script><script src="{root}/js/depts.js"></script><script src="{root}/js/univs.js"></script><script src="{root}/js/tracks.js"></script></body></html>"""
 
 # 구글 문서로 바꿀 때 남길 부분만 고르는 스크립트 (그림·버튼·차트는 빼고 표와 글만)
 DOC_JS = r"""
