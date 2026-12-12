@@ -66,13 +66,25 @@
   .exam select, .exam input { font-size: 16px; text-align: left; }
   .lab { font-weight: 700; color: var(--pri); margin: 0 0 12px; font-size: 15px; }
   .row2 { display: flex; gap: 8px; margin-top: 12px; }
+  .ox { display: inline-block; margin: 6px 0 0; padding: 4px 9px; font-size: 12px; font-weight: 600; border-radius: 999px; border: 1px solid var(--line); background: #fff; color: var(--pri); width: auto; }
+  .ox.on { background: #e8f2f1; border-color: #9cc9c3; }
+  .sx { grid-column: 1 / -1; display: grid; grid-template-columns: 1fr 1fr; gap: 6px; padding: 10px; border-radius: 10px; background: #f3f7f6; margin-top: -2px; }
+  .sx select, .sx input { font-size: 15px; margin: 0; text-align: left; padding: 8px; }
+  .sx .full { grid-column: 1 / -1; }
+  .sx .slab { grid-column: 1 / -1; font-size: 13px; font-weight: 700; color: var(--pri); margin: 0; }
+  .sx .slab.no { color: var(--mute); font-weight: 500; }
+  .draft { display: flex; gap: 8px; align-items: center; flex-wrap: wrap; }
+  .draft button { width: auto; margin: 0; padding: 6px 10px; font-size: 13px; }
+  #upd { position: fixed; left: 12px; right: 12px; bottom: 12px; z-index: 9; max-width: 640px; margin: 0 auto; padding: 12px 14px; border-radius: 12px; background: #16201f; color: #fff; font-size: 14px; line-height: 1.5; box-shadow: 0 6px 24px rgba(0,0,0,.2); display: flex; gap: 10px; align-items: center; }
+  #upd button { width: auto; margin: 0; padding: 8px 12px; font-size: 14px; flex: 0 0 auto; }
+  #upd .x { background: transparent; color: #cfd8d6; padding: 8px; }
   .row2 button { margin-top: 0; }
 </style>
 </head>
 <body>
 <main id="app"><p class="sub">불러오는 중…</p></main>
 <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.49.4/dist/umd/supabase.min.js"></script>
-<script src="config.js?v=50"></script>
+<script src="config.js?v=51"></script>
 <script>
 {
   const app = document.getElementById("app");
@@ -110,10 +122,33 @@
     return "";
   };
   const summary = (v) => SUBJ.map((s) => { const x = (v || {})[s] || {}; if (x.grade === "미응시") return null; const c = x.raw ? x.raw + (x.grade ? `(${x.grade})` : "") : x.grade ? x.grade + "등급" : ""; return c ? `${x.pick || s} ${c}` : null; }).filter(Boolean).join(" · ");
+  // 쓰던 내용 임시 저장 (이 기기에만). 새로고침·창 닫기·새 버전으로 바뀌어도 이어서 쓸 수 있게.
+  const DK = "sr-score-draft:" + (t || "");
+  const draftGet = () => { try { const d = JSON.parse(localStorage.getItem(DK) || "null"); return d && Date.now() - d.at < 14 * 864e5 ? d : null; } catch (e) { return null; } };
+  const draftSet = (d) => { try { localStorage.setItem(DK, JSON.stringify(d)); } catch (e) {} };
+  const draftDel = () => { try { localStorage.removeItem(DK); } catch (e) {} };
+  // 새 버전 안내: 화면을 강제로 바꾸지 않고, 알려만 준다
+  const MYV = ((document.querySelector('script[src^="config.js"]') || {}).getAttribute ? document.querySelector('script[src^="config.js"]').getAttribute("src") : "").replace(/.*v=/, "");
+  const verCheck = () => fetch(location.pathname + "?vc=" + Date.now(), { cache: "no-store" }).then((r) => r.text()).then((h) => {
+    const nv = ((h.match(/config\.js\?v=(\d+)/) || [])[1]) || "";
+    if (!nv || !MYV || +nv <= +MYV || document.getElementById("upd")) return;
+    const b = document.createElement("div"); b.id = "upd";
+    b.innerHTML = `<span style="flex:1">점수 입력 화면이 새로 바뀌었어요. 지금 쓰던 내용은 이 기기에 임시 저장돼 있어서, 새로고침해도 그대로 이어서 쓸 수 있어요.</span><button type="button" class="r">새로고침</button><button type="button" class="x" aria-label="닫기">나중에</button>`;
+    b.querySelector(".r").onclick = () => location.reload();
+    b.querySelector(".x").onclick = () => b.remove();
+    document.body.appendChild(b);
+  }).catch(() => {});
+  setInterval(verCheck, 5 * 60 * 1000);
+  document.addEventListener("visibilitychange", () => { if (!document.hidden) verCheck(); });
   if (!t) fail("링크가 올바르지 않습니다. 선생님께 받은 링크를 다시 확인해 주세요.");
   else {
     const sb = supabase.createClient(window.SR_CONFIG.url, window.SR_CONFIG.key, { auth: { persistSession: false } });
     let D = null, cur = null; // cur: 고치는 기록 (없으면 새 시험)
+    let restored = false, OV = {}; // OV[과목] = 이 과목만 다른 시험이면 그 시험 정보
+    let saveDraft = () => {}, dT = 0;
+    const kick = () => { clearTimeout(dT); dT = setTimeout(() => saveDraft(), 300); };
+    ["input", "change", "click"].forEach((ev) => app.addEventListener(ev, kick));
+    window.addEventListener("pagehide", () => saveDraft());
     const load = (note) => sb.rpc("sr_my_get", { p_token: t }).then(({ data, error }) => {
       if (error) return fail("잠시 후 다시 열어 주세요.");
       if (!data) return fail("링크가 올바르지 않거나 바뀌었습니다. 선생님께 새 링크를 요청해 주세요.");
@@ -122,15 +157,26 @@
     const draw = (note) => {
       const ny = new Date().getFullYear();
       const e = cur ? D.entries.find((x) => x.id === cur) : null;
-      const m = e ? e.meta || {} : { kind: "hak", year: String(ny), month: String(new Date().getMonth() + 1), grade: "" };
-      const v = e ? e.vals || {} : {};
+      let m = e ? e.meta || {} : { kind: "hak", year: String(ny), month: String(new Date().getMonth() + 1), grade: "" };
+      let v = e ? e.vals || {} : {}, takenV = (e && e.taken) || today(), dnote = "";
+      OV = {};
+      const dr = !restored ? draftGet() : null;
+      if (dr && (dr.cur || null) === cur && D.enabled) {
+        restored = true;
+        m = dr.meta || m; takenV = dr.taken || takenV; OV = dr.ov || {}; v = {};
+        SUBJ.forEach((s) => { const r = (dr.rows || {})[s]; if (!r) return; const rw = (r.rw || []).filter((x) => x.no);
+          v[s] = { raw: r.raw || "", grade: r.grade || "", pick: r.pick || "", auto: !!r.auto, wrong: rw.map((x) => x.no), chosen: Object.fromEntries(rw.filter((x) => x.c).map((x) => [x.no, x.c])), guess: rw.filter((x) => x.g).map((x) => x.no) }; });
+        dnote = `<div class="msg ok draft"><span>저장하지 않은 입력을 불러왔어요 (${esc(new Date(dr.at).toLocaleString("ko-KR", { month: "numeric", day: "numeric", hour: "numeric", minute: "2-digit" }))}). 이어서 쓰고 제출해 주세요.</span><button type="button" class="sbtn" id="ddel">처음부터 다시 쓰기</button></div>`;
+      } else if (!restored && dr && (dr.cur || null) !== cur && D.enabled) {
+        dnote = `<div class="msg ok draft"><span>저장하지 않은 입력이 있어요.</span><button type="button" class="sbtn" id="dopen">불러오기</button><button type="button" class="sbtn" id="ddel">지우기</button></div>`;
+      }
       const sel = (id, list, val, ph) => `<select id="${id}">${ph ? `<option value="">${ph}</option>` : ""}${list.map(([k, l]) => `<option value="${k}" ${String(k) === String(val) ? "selected" : ""}>${esc(l)}</option>`).join("")}</select>`;
       const gopts = (cur) => `<option value="">-</option>${[1, 2, 3, 4, 5, 6, 7, 8, 9].map((n) => `<option value="${n}" ${String(cur) === String(n) ? "selected" : ""}>${n}등급</option>`).join("")}<option value="미응시" ${cur === "미응시" ? "selected" : ""}>미응시</option>`;
       document.title = `${D.name} 시험 점수 입력 | 리뉴젠`;
       app.innerHTML = `<p class="k">리뉴젠 · 시험 점수 입력</p><h1>${esc(D.name)}</h1><p class="sub">모의고사를 볼 때마다 이 링크로 점수를 넣어 주세요. 넣은 점수는 내 로드맵 기록에 바로 들어갑니다.</p>
         ${D.enabled ? "" : `<div class="msg err">지금은 입력이 꺼져 있습니다. 선생님께 말해 주세요.</div>`}
         ${D.entries.length ? `<h2>내가 넣은 시험 (${D.entries.length})</h2><div class="list">${D.entries.map((x) => `<div class="ent"><div><b>${esc(x.exam)}</b><small>${x.taken ? esc(dot(x.taken)) + " 응시 · " : ""}${esc(summary(x.vals) || "미응시")}</small></div><span class="sp"></span>${D.enabled ? `<button type="button" data-ed="${esc(x.id)}">${cur === x.id ? "고치는 중" : "고치기"}</button>` : ""}</div>`).join("")}</div>` : ""}
-        ${D.enabled ? `<h2>${e ? "시험 고치기" : "새 시험 넣기"}</h2>
+        ${D.enabled ? `<h2>${e ? "시험 고치기" : "새 시험 넣기"}</h2>${dnote}
         ${e ? `<p class="hint" style="margin:-4px 0 12px"><button type="button" class="sbtn new" id="new">+ 새 시험 넣기로 바꾸기</button></p>` : ""}
         <div class="card" style="padding:14px 16px">
           <div class="exam">
@@ -139,18 +185,19 @@
             <div data-w="m"><label for="em">월</label>${sel("em", [3, 4, 5, 6, 7, 8, 9, 10, 11, 12, 1, 2].map((k) => [k, k + "월"]), m.month, "월 선택")}</div>
             <div data-w="g"><label for="eg">학년</label>${sel("eg", ["고1", "고2", "고3"].concat(["renew", "hak"].includes(m.kind) ? ["중1", "중2", "중3"] : []).map((k) => [k, k]), m.grade, m.kind === "renew" ? "(선택)" : "학년 선택")}</div>
             <div data-w="n" class="full"><label for="en">시험 이름</label><input id="en" maxlength="40" placeholder="예: 메가스터디 사설 모의고사 3회" value="${esc(m.name || "")}"></div>
-            <div class="full"><label for="et">시험 본 날짜</label><input id="et" type="date" max="${today()}" value="${esc((e && e.taken) || today())}"></div>
+            <div class="full"><label for="et">시험 본 날짜</label><input id="et" type="date" max="${today()}" value="${esc(takenV)}"></div>
           </div>
           <p class="lab" id="lab"></p>
         </div>
         <form id="f" class="card" novalidate style="margin-top:12px">
           <div class="row head"><span>과목</span><span style="text-align:center">원점수</span><span style="text-align:center">등급</span></div>
-          ${SUBJ.map((s, i) => `<div class="row"><div><label class="subj" for="r${i}">${esc(s)}</label>${PICK[s] ? `<select class="pick" data-s="${s}" data-k="pick" aria-label="${s} 과목"><option value="">${SEL.includes(s) ? "선택과목 (해당 시험만)" : "과목 선택"}</option>${PICK[s].map((o) => `<option ${(v[s] || {}).pick === o ? "selected" : ""}>${esc(o)}</option>`).join("")}</select>` : ""}</div>
+          ${SUBJ.map((s, i) => `<div class="row"><div><label class="subj" for="r${i}">${esc(s)}</label>${PICK[s] ? `<select class="pick" data-s="${s}" data-k="pick" aria-label="${s} 과목"><option value="">${SEL.includes(s) ? "선택과목 (해당 시험만)" : "과목 선택"}</option>${PICK[s].map((o) => `<option ${(v[s] || {}).pick === o ? "selected" : ""}>${esc(o)}</option>`).join("")}</select>` : ""}<button type="button" class="ox ${OV[s] ? "on" : ""}" data-ox="${s}">${OV[s] ? "다른 시험 ✓" : "다른 시험이면 바꾸기"}</button></div>
             <input id="r${i}" data-s="${s}" data-k="raw" inputmode="decimal" autocomplete="off" placeholder="점수" value="${esc((v[s] || {}).raw || "")}">
             <select data-s="${s}" data-k="grade" data-auto="${(v[s] || {}).auto ? 1 : ""}" aria-label="${s} 등급">${gopts((v[s] || {}).grade)}</select>
-            <input type="hidden" data-s="${s}" data-k="wrong" value="${esc(wl((v[s] || {}).wrong))}"><div class="ch${s === "수학" ? " m" : ""}" data-ch="${s}"></div></div>`).join("")}
+            <input type="hidden" data-s="${s}" data-k="wrong" value="${esc(wl((v[s] || {}).wrong))}"><div class="sx" data-sx="${s}" style="display:none"></div><div class="ch${s === "수학" ? " m" : ""}" data-ch="${s}"></div></div>`).join("")}
         </form>
         <p class="hint" id="gnote"></p>
+        <p class="hint">과목마다 푼 시험이 다르면(예: 국어는 2025년 6월 고1, 수학은 2026년 3월 고2) 그 과목의 '다른 시험이면 바꾸기'를 눌러 연도·월·학년을 바꿔 주세요. 제출하면 시험별로 따로 저장됩니다.</p>
         <p class="hint">고등학생은 사회·과학 본 과목(통합사회·통합과학 또는 탐구 과목)을 고르세요. 중학생은 과목을 고르지 않아도 되고, 역사 점수는 한국사 칸에 넣어 주세요. 등급이 없는 시험은 점수만 넣으면 됩니다. 틀린 문항은 한 줄에 하나씩: 왼쪽 칸에 문항 번호, 오른쪽 칸에 내가 고른 답(①~⑤)을 넣어 주세요. 번호를 넣으면 아래에 새 줄이 생깁니다. 못 풀고 넘긴 문항은 '비움', 고른 답이 기억 안 나면 '-' 그대로 두면 됩니다. 확실히 몰라서 찍은 문항은 '찍음'을 눌러 주세요. 수학은 고른 답을 숫자로 적어 주세요 (주관식도 숫자로). 다 맞았으면 비워 두세요. 등급을 모르면 '-', 시험을 안 본 과목은 등급 칸에서 '미응시'를 고르세요. 점수는 0~100 사이 숫자로 (예: 23.5).</p>
         <div class="row2"><button id="go" type="button">${e ? "고친 내용 저장" : "제출하기"}</button>${e ? `<button id="del" type="button" class="sbtn del" style="flex:0 0 auto">이 시험 지우기</button>` : ""}</div>` : ""}
         <div id="m">${note || ""}</div>`;
@@ -159,6 +206,27 @@
       if (!D.enabled) return;
       const meta = () => ({ kind: document.getElementById("ek").value, year: document.getElementById("ey").value, month: document.getElementById("em").value, grade: document.getElementById("eg").value, name: document.getElementById("en").value });
       const mid = () => /^중/.test(document.getElementById("eg").value) && ["hak", "renew"].includes(document.getElementById("ek").value);
+      // 과목별 시험: OV[과목]이 있으면 그 시험, 없으면 위에서 고른 시험
+      const smeta = (s) => (OV[s] ? { ...OV[s] } : meta());
+      const midS = (s) => { const q = smeta(s); return /^중/.test(q.grade || "") && ["hak", "renew"].includes(q.kind); };
+      const drawSx = (s) => {
+        const box = app.querySelector(`[data-sx="${s}"]`), bt = app.querySelector(`[data-ox="${s}"]`), q = OV[s];
+        bt.classList.toggle("on", !!q); bt.textContent = q ? "다른 시험 ✓ (같은 시험으로 되돌리기)" : "다른 시험이면 바꾸기";
+        if (!q) { box.style.display = "none"; box.innerHTML = ""; return; }
+        const k = q.kind, gl = ["고1", "고2", "고3"].concat(["renew", "hak"].includes(k) ? ["중1", "중2", "중3"] : []);
+        box.style.display = "";
+        box.innerHTML = `<p class="slab"></p>
+          <div class="full">${sel("sk-" + s, KINDS, k)}</div>
+          ${k !== "etc" ? sel("sy-" + s, Array.from({ length: 6 }, (_, j) => [ny + 1 - j, (ny + 1 - j) + "년"]), q.year) : ""}
+          ${["hak", "mo", "renew"].includes(k) ? sel("sm-" + s, [3, 4, 5, 6, 7, 8, 9, 10, 11, 12, 1, 2].map((j) => [j, j + "월"]), q.month, "월 선택") : ""}
+          ${["hak", "renew"].includes(k) ? sel("sg-" + s, gl.map((j) => [j, j]), q.grade, k === "renew" ? "(학년 선택)" : "학년 선택") : ""}
+          ${k === "etc" ? `<input id="sn-${s}" class="full" maxlength="40" placeholder="시험 이름" value="${esc(q.name || "")}">` : ""}`;
+        const rd = () => { const g = (id) => (document.getElementById(id + "-" + s) || {}).value || ""; OV[s] = { kind: g("sk"), year: g("sy"), month: g("sm"), grade: g("sg"), name: g("sn") }; };
+        box.querySelectorAll("select, input").forEach((el) => el.addEventListener("input", () => { const k0 = OV[s].kind; rd(); if (OV[s].kind !== k0) drawSx(s); else sxLab(s); shape(); }));
+        sxLab(s);
+      };
+      const sxLab = (s) => { const el = app.querySelector(`[data-sx="${s}"] .slab`); if (!el) return; const l = label(OV[s] || {}); el.textContent = l ? `${s}: ${l}` : `${s}: 어떤 시험인지 골라 주세요`; el.classList.toggle("no", !l); };
+      app.querySelectorAll("[data-ox]").forEach((b) => (b.onclick = () => { const s = b.dataset.ox; OV[s] = OV[s] ? null : { ...meta() }; if (!OV[s]) delete OV[s]; drawSx(s); shape(); saveDraft(); }));
       const shape = () => {
         const k = document.getElementById("ek").value;
         const show = { y: k !== "etc", m: ["hak", "mo", "renew"].includes(k), g: ["hak", "renew"].includes(k), n: k === "etc" };
@@ -166,28 +234,28 @@
         const gs = document.getElementById("eg"), want = ["고1", "고2", "고3"].concat(["renew", "hak"].includes(k) ? ["중1", "중2", "중3"] : []), gv = gs.value;
         gs.innerHTML = `<option value="">${k === "renew" ? "(선택)" : "학년 선택"}</option>` + want.map((x) => `<option ${x === gv ? "selected" : ""}>${x}</option>`).join("");
         const ms = document.getElementById("em"); if (k === "mo" && !["6", "9"].includes(ms.value)) ms.value = "";
-        const md = mid();
-        const ns = needSel(meta());
-        app.querySelectorAll("#f select.pick").forEach((el) => { const off = md || (SEL.includes(el.dataset.s) && !ns); el.style.display = off ? "none" : ""; if (off) { el.value = ""; el.classList.remove("bad"); } });
+        app.querySelectorAll("#f select.pick").forEach((el) => { const sj = el.dataset.s, off = midS(sj) || (SEL.includes(sj) && !needSel(smeta(sj))); el.style.display = off ? "none" : ""; if (off) { el.value = ""; el.classList.remove("bad"); } });
         const l = label(meta());
-        document.getElementById("lab").textContent = l ? "시험: " + l : "시험 정보를 골라 주세요";
-        loadCuts(l);
+        const others = [...new Set(Object.keys(OV).map((sj) => label(OV[sj])).filter((x) => x && x !== l))];
+        document.getElementById("lab").textContent = (l ? "시험: " + l : "시험 정보를 골라 주세요") + (others.length ? ` (다른 시험 ${others.length}개도 함께 저장)` : "");
+        loadCuts(l); others.forEach((x) => loadCuts(x, true));
       };
       // 원점수를 넣으면 등급을 자동으로 매긴다 (등급컷 표 → 없으면 영어·한국사 절대평가 기준). 직접 고른 등급은 그대로 둔다.
       const CUTS = {}; let curExam = "";
-      const loadCuts = (l) => {
-        curExam = l || "";
+      const loadCuts = (l, extra) => {
+        if (!extra) curExam = l || "";
         if (!l || CUTS[l]) return autoGrade();
         CUTS[l] = {};
-        sb.rpc("sr_grade_cuts_for", { p_token: t, p_exam: l }).then(({ data }) => { CUTS[l] = data || {}; if (curExam === l) autoGrade(); });
+        sb.rpc("sr_grade_cuts_for", { p_token: t, p_exam: l }).then(({ data }) => { CUTS[l] = data || {}; autoGrade(); });
         autoGrade();
       };
       const autoGrade = () => {
-        const cuts = CUTS[curExam] || {}; let n = 0, miss = [];
+        let n = 0, miss = [];
         SUBJ.forEach((s) => {
+          const ex = OV[s] ? label(OV[s]) : curExam, cuts = CUTS[ex] || {};
           const gs = app.querySelector(`#f select[data-s="${s}"][data-k="grade"]`), raw = app.querySelector(`#f [data-s="${s}"][data-k="raw"]`).value.trim(), pk = app.querySelector(`#f select.pick[data-s="${s}"]`);
           if (!gs || gs.value === "미응시") return;
-          const g = gradeOf(cuts, curExam, s, pk && pk.style.display !== "none" ? pk.value : "", raw);
+          const g = gradeOf(cuts, ex, s, pk && pk.style.display !== "none" ? pk.value : "", raw);
           if (gs.dataset.auto === "1" || !gs.value) { gs.value = g; gs.dataset.auto = g ? "1" : ""; }
           if (g && gs.dataset.auto === "1") n++;
           else if (raw && !g && !gs.value) miss.push(s);
@@ -256,6 +324,22 @@
       };
       SUBJ.forEach((s) => drawCh(s));
       app.querySelectorAll('select[data-k="grade"]').forEach((g) => g.addEventListener("change", () => drawCh(g.dataset.s)));
+      // 임시 저장: 입력이 바뀔 때마다 이 기기에 저장
+      saveDraft = () => {
+        const rows = {}; let any = false;
+        SUBJ.forEach((s) => {
+          const q = (k) => app.querySelector(`#f [data-s="${s}"][data-k="${k}"]`), gs = q("grade"), pk = app.querySelector(`#f select.pick[data-s="${s}"]`);
+          const r = { raw: q("raw").value, grade: gs.dataset.auto === "1" ? "" : gs.value, auto: gs.dataset.auto === "1", pick: pk ? pk.value : "", rw: (RW[s] || []).filter((x) => x.no) };
+          if (r.raw || r.grade || r.rw.length) any = true;
+          rows[s] = r;
+        });
+        if (!any) return;
+        draftSet({ at: Date.now(), cur, meta: meta(), taken: document.getElementById("et").value, ov: OV, rows });
+      };
+      Object.keys(OV).forEach((s) => drawSx(s));
+      shape();
+      const dd = document.getElementById("ddel"); if (dd) dd.onclick = () => { draftDel(); restored = true; draw(); };
+      const dop = document.getElementById("dopen"); if (dop) dop.onclick = () => { const d0 = draftGet(); cur = d0 ? d0.cur || null : null; restored = false; draw(); };
       const msg = (h) => (document.getElementById("m").innerHTML = h);
       const err = (e) => /closed/.test(e) ? "입력이 꺼져 있습니다. 선생님께 말해 주세요." : /bad_exam/.test(e) ? "시험 정보(종류·연도·월·학년)를 다시 확인해 주세요." : /bad_date/.test(e) ? "시험 본 날짜를 다시 확인해 주세요 (오늘 이후는 안 됩니다)." : /dup_exam/.test(e) ? "같은 시험이 이미 있습니다. 위 목록에서 그 시험을 '고치기'로 열어 주세요." : /bad_wrong/.test(e) ? "틀린 문항 번호를 다시 확인해 주세요 (예: 3, 7, 12)." : /bad_chosen/.test(e) ? "고른 답을 다시 확인해 주세요 (①~⑤, 비움, 주관식은 숫자)." : /bad_pick/.test(e) ? "사회·과학 과목을 다시 골라 주세요." : /invalid/.test(e) ? "링크가 바뀌었거나 지워졌습니다. 선생님께 새 링크를 요청해 주세요." : "저장하지 못했습니다. 인터넷 연결을 확인하고 다시 눌러 주세요.";
       const del = document.getElementById("del");
@@ -286,17 +370,46 @@
           if (x.raw && !(/^\d{1,3}(\.\d{1,2})?$/.test(x.raw) && +x.raw <= 100)) { q("raw").classList.add("bad"); bad = true; }
           if (x.wrong && x.wrong.split(" ").some((n) => +n < 1 || +n > 60)) { q("wrong").classList.add("bad"); bad = true; }
           if (x.raw || x.grade || x.wrong) any = true;
-          if (PICK[s] && (mid() || (SEL.includes(s) && !needSel(meta())))) x.pick = "";
-          if (PICK[s] && !SEL.includes(s) && !mid() && (x.raw || x.grade || x.wrong) && !x.pick) { q("pick").classList.add("bad"); nopick = true; }
+          if (PICK[s] && (midS(s) || (SEL.includes(s) && !needSel(smeta(s))))) x.pick = "";
+          if (PICK[s] && !SEL.includes(s) && !midS(s) && (x.raw || x.grade || x.wrong) && !x.pick) { q("pick").classList.add("bad"); nopick = true; }
         });
         SUBJ.forEach((s) => { const ch = {}; if (vals[s].wrong) nums(s).forEach((n) => { const c = String(CH[s][n] || "").trim(); if (/^(\d{1,3}|비움)$/.test(c)) ch[n] = c; }); if (Object.keys(ch).length) vals[s].chosen = ch; const gs = vals[s].wrong ? nums(s).filter((n) => GU[s].has(String(n))) : []; if (gs.length) vals[s].guess = gs; });
         if (bad) return msg(`<div class="msg err">빨간 칸을 확인해 주세요. 점수는 0~100, 틀린 문항은 1~60 사이 번호만 넣을 수 있습니다.</div>`);
         if (nopick) return msg(`<div class="msg err">사회·과학은 어떤 과목을 봤는지 골라 주세요 (빨간 칸).</div>`);
         if (!any) return msg(`<div class="msg err">점수를 하나 이상 넣어 주세요.</div>`);
+        // 시험별로 나눠 저장: 위에서 고른 시험(고치는 기록이면 그 기록) + 과목별로 바꾼 다른 시험들
+        const ml = label(mt), groups = {};
+        for (const s of SUBJ) {
+          const x = vals[s], has = x.raw || x.grade || x.wrong;
+          const q = OV[s] && has ? OV[s] : null, l = q ? label(q) : ml;
+          if (q && !l) return msg(`<div class="msg err">${esc(s)}: 다른 시험의 연도·월·학년을 골라 주세요.</div>`);
+          if (!groups[l]) groups[l] = { meta: q ? { ...q } : mt, vals: {} };
+          groups[l].vals[s] = x;
+        }
+        const blank = (s) => ({ raw: "", grade: "", wrong: "", ...(PICK[s] ? { pick: "" } : {}) });
+        const fill = (g) => { SUBJ.forEach((s) => { if (!g.vals[s]) g.vals[s] = blank(s); }); return g.vals; };
+        const hasAny = (g) => SUBJ.some((s) => g.vals[s] && (g.vals[s].raw || g.vals[s].grade || g.vals[s].wrong));
         go.disabled = true; go.textContent = "보내는 중…";
-        const { data, error } = await sb.rpc("sr_my_submit", { p_token: t, p_entry: cur, p_meta: mt, p_taken: taken, p_vals: vals });
-        if (error) { go.disabled = false; go.textContent = cur ? "고친 내용 저장" : "제출하기"; return msg(`<div class="msg err">${err(error.message || "")}</div>`); }
-        cur = null; load(`<div class="msg ok">${esc(data && data.exam ? data.exam : "시험")} 점수를 저장했습니다. 고마워요!</div>`);
+        const done = [], fails = [];
+        const main = groups[ml];
+        if (main && (hasAny(main) || !cur)) {
+          if (hasAny(main)) {
+            const { data, error } = await sb.rpc("sr_my_submit2", { p_token: t, p_entry: cur, p_meta: mt, p_taken: taken, p_vals: fill(main), p_merge: !cur });
+            if (error) fails.push(ml + ": " + err(error.message || "")); else done.push(data.exam);
+          }
+        } else if (cur) {
+          // 고치던 기록의 과목을 모두 다른 시험으로 옮겼으면 그 기록은 지운다
+          await sb.rpc("sr_my_delete", { p_token: t, p_entry: cur });
+        }
+        for (const l of Object.keys(groups)) {
+          if (l === ml || !hasAny(groups[l])) continue;
+          const { data, error } = await sb.rpc("sr_my_submit2", { p_token: t, p_entry: null, p_meta: groups[l].meta, p_taken: taken, p_vals: fill(groups[l]), p_merge: true });
+          if (error) fails.push(l + ": " + err(error.message || "")); else done.push(data.exam);
+        }
+        if (fails.length && !done.length) { go.disabled = false; go.textContent = cur ? "고친 내용 저장" : "제출하기"; return msg(`<div class="msg err">${fails.map(esc).join("<br>")}</div>`); }
+        if (!fails.length) draftDel();
+        restored = true; cur = null; OV = {};
+        load(`<div class="msg ${fails.length ? "err" : "ok"}">${done.map(esc).join(", ")} 점수를 저장했습니다. 고마워요!${fails.length ? "<br>저장 못 한 것: " + fails.map(esc).join("<br>") + "<br>입력한 내용은 이 기기에 남아 있어요. 새로고침하면 다시 불러올 수 있습니다." : ""}</div>`);
         scrollTo(0, 0);
       };
     };
