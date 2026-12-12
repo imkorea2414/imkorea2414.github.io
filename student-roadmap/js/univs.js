@@ -167,9 +167,10 @@
       return `<tr${ok ? ' class="hl"' : ""}>${i === 0 ? `<th rowspan="${rows.length}">${esc(name)}<br><a class="tsrcc" href="${esc(href)}" target="_blank" rel="noopener">${I.YEAR} 입시결과</a></th>` : ""}<td>${esc(r.t)}${ok ? ' <span class="tag sm">검정고시 지원</span>' : ""}</td><td>${esc(r.d)}${r.note ? ` <small class="mute">${esc(r.note)}</small>` : ""}</td><td>${n2(r.q)}</td><td>${r.rate != null ? esc(r.rate) + ":1" : ""}</td><td>${esc(r.fill ?? "")}</td><td>${n2(r.avg)}</td><td>${r.p50 != null ? n2(r.p50) : ""}</td><td>${r.cut != null ? `${n2(r.cut)} <small class="mute">${esc(r.cl)}</small>` : ""}</td><td>${n2(r.low)}</td><td>${cmp}</td></tr>`;
     }).join("");
     let body = "";
-    list.forEach((x) => { const rows = I.rowsFor(x.u.k, mt.re); if (rows.length) body += rowHTML(x.u.name, I.SRC[x.u.k], rows, x.u, x.res && x.res.eq ? x.res.eq.g : null); });
+    const shown = new Set();
+    list.forEach((x) => { const full = I.MORE_SRC[x.u.name]; const rows = I.rowsFor(full ? x.u.name : x.u.k, mt.re); if (full) shown.add(x.u.name); if (rows.length) body += rowHTML(x.u.name, full || I.SRC[x.u.k], rows, x.u, x.res && x.res.eq ? x.res.eq.g : null); });
     let more = "", nMore = 0;
-    I.others().forEach((un) => { const rows = I.rowsFor(un, mt.re); if (rows.length) { nMore++; more += rowHTML(un, I.MORE_SRC[un], rows, null, null); } });
+    I.others().filter((un) => !shown.has(un)).forEach((un) => { const rows = I.rowsFor(un, mt.re); if (rows.length) { nMore++; more += rowHTML(un, I.MORE_SRC[un], rows, null, null); } });
     if (!body && !more) return "";
     const head = `<thead><tr><th>대학</th><th>전형</th><th>모집단위</th><th>모집</th><th>경쟁률</th><th>충원<br><small>(최종 예비)</small></th><th>평균</th><th>50%컷</th><th>컷</th><th>최저</th><th>이 학생과 비교</th></tr></thead>`;
     return `<h3>희망 학과 전년도 입시결과 <small class="mute">${I.YEAR}학년도 수시 · ${esc(mt.name)}</small></h3>
