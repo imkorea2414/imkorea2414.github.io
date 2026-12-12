@@ -84,7 +84,7 @@
 <body>
 <main id="app"><p class="sub">불러오는 중…</p></main>
 <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.49.4/dist/umd/supabase.min.js"></script>
-<script src="config.js?v=52"></script>
+<script src="config.js?v=55"></script>
 <script>
 {
   const app = document.getElementById("app");
@@ -196,12 +196,12 @@
           <div class="row head"><span>과목</span><span style="text-align:center">원점수</span><span style="text-align:center">등급</span></div>
           ${SUBJ.map((s, i) => `<div class="row"><div><label class="subj" for="r${i}">${esc(s)}</label>${PICK[s] ? `<select class="pick" data-s="${s}" data-k="pick" aria-label="${s} 과목"><option value="">${SEL.includes(s) ? "선택과목 (해당 시험만)" : "과목 선택"}</option>${PICK[s].map((o) => `<option ${(v[s] || {}).pick === o ? "selected" : ""}>${esc(o)}</option>`).join("")}</select>` : ""}<button type="button" class="ox ${OV[s] ? "on" : ""}" data-ox="${s}">${OV[s] ? "다른 시험 ✓" : "다른 시험이면 바꾸기"}</button></div>
             <input id="r${i}" data-s="${s}" data-k="raw" inputmode="decimal" autocomplete="off" placeholder="점수" value="${esc((v[s] || {}).raw || "")}">
-            <select data-s="${s}" data-k="grade" data-auto="${(v[s] || {}).auto ? 1 : ""}" aria-label="${s} 등급">${gopts((v[s] || {}).grade)}</select>
+            <select data-s="${s}" data-k="grade" data-auto="${(v[s] || {}).auto ? 1 : ""}" aria-label="${s} 등급">${gopts((v[s] || {}).absent ? "" : (v[s] || {}).grade)}</select>
             <input type="hidden" data-s="${s}" data-k="wrong" value="${esc(wl((v[s] || {}).wrong))}"><div class="sx" data-sx="${s}" style="display:none"></div><div class="ch${s === "수학" ? " m" : ""}" data-ch="${s}"></div></div>`).join("")}
         </form>
         <p class="hint" id="gnote"></p>
         <p class="hint">과목마다 푼 시험이 다르면(예: 국어는 2025년 6월 고1, 수학은 2026년 3월 고2) 그 과목의 '다른 시험이면 바꾸기'를 눌러 연도·월·학년을 바꿔 주세요. 제출하면 시험별로 따로 저장됩니다.</p>
-        <p class="hint">고등학생은 사회·과학 본 과목(통합사회·통합과학 또는 탐구 과목)을 고르세요. 중학생은 과목을 고르지 않아도 되고, 역사 점수는 한국사 칸에 넣어 주세요. 등급이 없는 시험은 점수만 넣으면 됩니다. 틀린 문항은 한 줄에 하나씩: 왼쪽 칸에 문항 번호, 오른쪽 칸에 내가 고른 답(①~⑤)을 넣어 주세요. 번호를 넣으면 아래에 새 줄이 생깁니다. 못 풀고 넘긴 문항은 '비움', 고른 답이 기억 안 나면 '-' 그대로 두면 됩니다. 확실히 몰라서 찍은 문항은 '찍음'을 눌러 주세요. 수학은 고른 답을 숫자로 적어 주세요 (주관식도 숫자로). 다 맞았으면 비워 두세요. 등급을 모르면 '-', 시험을 안 본 과목은 등급 칸에서 '미응시'를 고르세요. 점수는 0~100 사이 숫자로 (예: 23.5).</p>
+        <p class="hint">고등학생은 사회·과학 본 과목(통합사회·통합과학 또는 탐구 과목)을 고르세요. 중학생은 과목을 고르지 않아도 되고, 역사 점수는 한국사 칸에 넣어 주세요. 등급이 없는 시험은 점수만 넣으면 됩니다. 틀린 문항은 한 줄에 하나씩: 왼쪽 칸에 문항 번호, 오른쪽 칸에 내가 고른 답(①~⑤)을 넣어 주세요. 번호를 넣으면 아래에 새 줄이 생깁니다. 못 풀고 넘긴 문항은 '비움', 고른 답이 기억 안 나면 '-' 그대로 두면 됩니다. 확실히 몰라서 찍은 문항은 '찍음'을 눌러 주세요. 수학은 고른 답을 숫자로 적어 주세요 (주관식도 숫자로). 다 맞았으면 비워 두세요. 등급을 모르면 '-', 시험을 안 본 과목은 비워 두면 자동으로 '미응시'로 저장됩니다. 점수는 0~100 사이 숫자로 (예: 23.5).</p>
         <div class="row2"><button id="go" type="button">${e ? "고친 내용 저장" : "제출하기"}</button>${e ? `<button id="del" type="button" class="sbtn del" style="flex:0 0 auto">이 시험 지우기</button>` : ""}</div>` : ""}
         <div id="m">${note || ""}</div>`;
       app.querySelectorAll("[data-ed]").forEach((b) => (b.onclick = () => { cur = b.dataset.ed; draw(); scrollTo(0, app.querySelector("h2:last-of-type").offsetTop - 10); }));
