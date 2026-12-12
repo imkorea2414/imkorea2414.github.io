@@ -163,7 +163,9 @@
       <div class="bar" style="margin:12px 0">
         <button class="btn pri" id="slall" ${withL.length ? "" : "disabled"}>모든 링크 한 번에 복사 (${withL.length}명)</button>
         ${miss.length ? `<button class="btn" id="slmk">링크 없는 학생 ${miss.length}명 링크 만들기</button>` : ""}
-        <button class="btn" id="slrel">새로고침</button></div>
+        <button class="btn" id="slrel">새로고침</button>
+        <a class="btn" href="cuts.html" target="_blank" rel="noopener">시험별 등급컷 (자동 등급)</a></div>
+      <p class="note">학생이 원점수를 넣으면 <b>등급이 자동으로</b> 매겨집니다. 영어·한국사는 절대평가 기준, 국어·수학(선택과목)·사회·과학(과목별)은 <b>시험별 등급컷</b> 표를 씁니다.</p>
       <div class="tw"><table class="srt"><thead><tr><th>학생</th><th>넣은 시험</th><th>최근 시험</th><th>링크</th></tr></thead><tbody>
       ${vis.map((x) => { const l = L[x.id], es = byS[x.id] || []; const last = es[0];
         return `<tr><th>${esc(x.name)}${x.age ? ` <small class="mute">(${esc(x.age)})</small>` : ""}</th><td>${es.length ? es.length + "번" : "-"}</td>

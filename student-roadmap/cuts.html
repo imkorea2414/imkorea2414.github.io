@@ -1,0 +1,188 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>시험별 등급컷 | 리뉴젠</title>
+<meta name="robots" content="noindex">
+<meta name="referrer" content="no-referrer">
+<link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/pretendard@1.3.9/dist/web/static/pretendard.min.css">
+<style>
+  :root { --ink: #16201f; --mute: #66726f; --line: #dfe5e3; --pri: #1f5f5b; --bg: #f5f7f6; --err: #c0392b; --ok: #1e7a46; }
+  * { box-sizing: border-box; }
+  body { margin: 0; font-family: Pretendard, -apple-system, system-ui, sans-serif; color: var(--ink); background: var(--bg); }
+  main { max-width: 980px; margin: 0 auto; padding: 22px 16px 60px; }
+  h1 { font-size: 24px; margin: 0 0 6px; }
+  h2 { font-size: 17px; margin: 22px 0 8px; }
+  .note { color: var(--mute); font-size: 14px; line-height: 1.6; margin: 0 0 10px; }
+  .card { background: #fff; border: 1px solid var(--line); border-radius: 14px; padding: 14px 16px; margin-top: 12px; }
+  .exam { display: grid; grid-template-columns: 2fr 1fr 1fr 1fr; gap: 10px; }
+  .exam label { font-size: 13px; color: var(--mute); display: block; margin-bottom: 4px; }
+  select, input { font: inherit; font-size: 15px; padding: 8px 9px; border: 1px solid var(--line); border-radius: 9px; background: #fff; color: var(--ink); width: 100%; }
+  .lab { font-weight: 700; color: var(--pri); margin: 12px 0 0; }
+  table { border-collapse: collapse; width: 100%; font-size: 14px; }
+  th, td { border-bottom: 1px solid var(--line); padding: 6px 4px; text-align: center; }
+  th:first-child, td:first-child { text-align: left; white-space: nowrap; padding-right: 10px; }
+  td input { width: 58px; text-align: center; padding: 6px 4px; font-size: 14px; }
+  td input.bad { border-color: var(--err); background: #fff5f4; }
+  tr.grp td { background: #f0f4f3; font-weight: 700; color: var(--pri); }
+  .tag { font-size: 12px; color: var(--mute); font-weight: 400; }
+  .bar { display: flex; flex-wrap: wrap; gap: 8px; margin-top: 14px; }
+  .btn { font: inherit; font-size: 15px; font-weight: 600; padding: 10px 14px; border: 0; border-radius: 10px; background: #e8efee; color: var(--pri); cursor: pointer; text-decoration: none; }
+  .btn.pri { background: var(--pri); color: #fff; }
+  .btn:disabled { opacity: .5; }
+  .msg { margin-top: 12px; padding: 11px 13px; border-radius: 10px; font-size: 14px; line-height: 1.5; }
+  .msg.err { background: #fdecea; color: var(--err); }
+  .msg.ok { background: #e8f5ee; color: var(--ok); }
+  .chips { display: flex; flex-wrap: wrap; gap: 6px; }
+  .chip { font-size: 13px; padding: 6px 10px; border-radius: 999px; background: #fff; border: 1px solid var(--line); cursor: pointer; }
+  .chip.need { border-color: #e0a100; background: #fff8e6; }
+  .chip.has { border-color: #9cc9b5; background: #eef7f2; }
+  @media (max-width: 640px) { .exam { grid-template-columns: 1fr 1fr; } .wrap { overflow-x: auto; } }
+</style>
+</head>
+<body>
+<main id="app"><p class="note">불러오는 중…</p></main>
+<script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.49.4/dist/umd/supabase.min.js"></script>
+<script src="config.js?v=47"></script>
+<script>
+{
+  const app = document.getElementById("app");
+  const esc = (v) => String(v ?? "").replace(/[&<>"']/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[c]));
+  const sb = supabase.createClient(window.SR_CONFIG.url, window.SR_CONFIG.key);
+  const KINDS = [["hak", "학력평가 (교육청)"], ["mo", "모의평가 (평가원, 6·9월)"], ["sat", "수능"], ["renew", "리뉴젠 모의고사"], ["etc", "기타 (직접 쓰기)"]];
+  // score.html 과 같은 시험 이름 규칙 (서버 sr_exam_label 과 같음)
+  const label = (m) => {
+    const y = +m.year, mo = +m.month, g = m.grade || "";
+    if (m.kind === "hak") return y && mo && /^고[123]$/.test(g) ? `${y}년 ${mo}월 ${g} 전국연합학력평가` : "";
+    if (m.kind === "mo") return y && mo ? `${y}년 ${mo}월 모의평가 (평가원)` : "";
+    if (m.kind === "sat") return y ? `${y + 1}학년도 수능` : "";
+    if (m.kind === "renew") return y && mo ? `${y}년 ${mo}월 리뉴젠 모의고사${/^고[123]$/.test(g) ? ` (${g})` : ""}` : "";
+    if (m.kind === "etc") return (m.name || "").trim();
+    return "";
+  };
+  const needSel = (m) => +m.year <= 2026 && (["mo", "sat"].includes(m.kind) || (["hak", "renew"].includes(m.kind) && m.grade === "고3"));
+  // 2028학년도 수능 체제(통합사회·통합과학)를 보는 시험인지: 고1·고2, 그리고 2027년부터의 고3·평가원·수능
+  const newSys = (m) => ["고1", "고2"].includes(m.grade) || +m.year >= 2027;
+  const SOC = ["생활과 윤리", "윤리와 사상", "한국지리", "세계지리", "동아시아사", "세계사", "경제", "정치와 법", "사회·문화"];
+  const SCI = ["물리학Ⅰ", "화학Ⅰ", "생명과학Ⅰ", "지구과학Ⅰ", "물리학Ⅱ", "화학Ⅱ", "생명과학Ⅱ", "지구과학Ⅱ"];
+  const ABS = { "영어": [90, 80, 70, 60, 50, 40, 30, 20], "한국사": [40, 35, 30, 25, 20, 15, 10, 5] };
+  // 과목 줄: [저장 키, 보이는 이름, 묶음]
+  const subjRows = (m) => {
+    const sel = needSel(m), nw = newSys(m), r = [];
+    if (sel) { r.push(["국어:화법과 작문", "국어 · 화법과 작문", "국어"], ["국어:언어와 매체", "국어 · 언어와 매체", "국어"]); r.push(["수학:확률과 통계", "수학 · 확률과 통계", "수학"], ["수학:미적분", "수학 · 미적분", "수학"], ["수학:기하", "수학 · 기하", "수학"]); }
+    else { r.push(["국어", "국어", "국어"], ["수학", "수학", "수학"]); }
+    r.push(["영어", "영어 <span class=tag>(절대평가: 비우면 90·80·70… 기준)</span>", "영어·한국사"], ["한국사", "한국사 <span class=tag>(절대평가: 비우면 40·35·30… 기준)</span>", "영어·한국사"]);
+    if (nw) r.push(["통합사회", "통합사회", "사회·과학"], ["통합과학", "통합과학", "사회·과학"]);
+    else { SOC.forEach((s) => r.push([s, s, "사회 탐구"])); SCI.forEach((s) => r.push([s, s, "과학 탐구"])); }
+    return r;
+  };
+  const ny = new Date().getFullYear();
+  let M = { kind: "hak", year: String(ny), month: String(new Date().getMonth() + 1), grade: "고3", name: "" };
+  let HAVE = {}, NEED = {};
+
+  const fail = (h) => (app.innerHTML = `<h1>시험별 등급컷</h1><div class="msg err">${h}</div>`);
+  async function start() {
+    const { data: { session } } = await sb.auth.getSession();
+    if (!session) return fail(`선생님 화면에서 먼저 로그인해 주세요. <a href="./">선생님 화면 열기</a> → 로그인 후 이 페이지를 새로고침하세요.`);
+    const { data: ok } = await sb.rpc("sr_can_access");
+    if (!ok) return fail("승인된 선생님 계정만 쓸 수 있습니다.");
+    await refreshLists();
+    draw();
+  }
+  async function refreshLists() {
+    const [{ data: cuts }, { data: ents }] = await Promise.all([
+      sb.from("sr_grade_cuts").select("exam,subj,cuts,src"),
+      sb.from("sr_mock_entries").select("exam,meta").limit(1000),
+    ]);
+    HAVE = {}; (cuts || []).forEach((c) => ((HAVE[c.exam] = HAVE[c.exam] || {})[c.subj] = c));
+    NEED = {}; (ents || []).forEach((e) => { if (!/중[123]/.test(e.exam)) NEED[e.exam] = e.meta || {}; });
+  }
+  const sel = (id, list, val, ph) => `<select id="${id}">${ph ? `<option value="">${ph}</option>` : ""}${list.map(([k, l]) => `<option value="${k}" ${String(k) === String(val) ? "selected" : ""}>${esc(l)}</option>`).join("")}</select>`;
+  function draw(note) {
+    const exams = [...new Set([...Object.keys(NEED), ...Object.keys(HAVE)])].sort().reverse();
+    app.innerHTML = `<h1>시험별 등급컷</h1>
+      <p class="note">학생이 점수 입력 링크에 <b>원점수</b>를 넣으면 이 표로 <b>등급이 자동으로</b> 매겨집니다. 칸에는 <b>그 등급을 받는 가장 낮은 원점수</b>를 넣으세요 (예: 1등급 컷 92 → 92점 이상 1등급). 8등급 컷보다 낮으면 9등급입니다.<br>
+      국어·수학은 선택과목마다, 사회·과학은 과목마다 컷이 다르므로 따로 넣습니다. 비워 둔 과목은 자동 등급을 매기지 않습니다 (영어·한국사는 절대평가 기준으로 매김). 첫 칸에 숫자 8개를 띄어서 붙여 넣으면 한 줄이 한 번에 채워집니다.</p>
+      ${exams.length ? `<h2>학생이 넣은 시험 · 등급컷 넣은 시험</h2><div class="chips">${exams.map((x) => `<span class="chip ${HAVE[x] ? "has" : NEED[x] ? "need" : ""}" data-ex="${esc(x)}">${esc(x)}${HAVE[x] ? ` ✓${Object.keys(HAVE[x]).length}` : " · 컷 없음"}</span>`).join("")}</div>` : ""}
+      <div class="card"><div class="exam">
+        <div><label>시험 종류</label>${sel("ek", KINDS, M.kind)}</div>
+        <div data-w="y"><label>${M.kind === "sat" ? "시험 본 해" : "연도"}</label>${sel("ey", Array.from({ length: 6 }, (_, k) => [ny + 1 - k, ny + 1 - k + "년"]), M.year)}</div>
+        <div data-w="m"><label>월</label>${sel("em", [3, 4, 5, 6, 7, 8, 9, 10, 11, 12, 1, 2].map((k) => [k, k + "월"]), M.month, "월")}</div>
+        <div data-w="g"><label>학년</label>${sel("eg", ["고1", "고2", "고3"].map((k) => [k, k]), M.grade, "학년")}</div>
+        <div data-w="n" style="grid-column:1/-1"><label>시험 이름 (학생이 쓴 이름과 똑같이)</label><input id="en" value="${esc(M.name)}" maxlength="40"></div>
+      </div><p class="lab" id="lab"></p></div>
+      <div class="card"><div class="wrap" id="tb"></div>
+        <div style="margin-top:10px"><label class="tag">출처 (예: EBSi 원점수 등급컷, 학교 배부 자료)</label><input id="src" maxlength="80"></div>
+        <div class="bar"><button class="btn pri" id="save">저장하고 이 시험 등급 다시 매기기</button><a class="btn" href="./">선생님 화면으로</a></div>
+        <div id="m">${note || ""}</div></div>`;
+    const read = () => ({ kind: val("ek"), year: val("ey"), month: val("em"), grade: val("eg"), name: val("en") });
+    const shape = () => {
+      M = read();
+      const k = M.kind, show = { y: k !== "etc", m: ["hak", "mo", "renew"].includes(k), g: ["hak", "renew"].includes(k), n: k === "etc" };
+      app.querySelectorAll("[data-w]").forEach((el) => (el.style.display = show[el.dataset.w] ? "" : "none"));
+      const l = label(M);
+      document.getElementById("lab").textContent = l ? "시험: " + l : "시험 정보를 골라 주세요";
+      table(l);
+    };
+    app.querySelectorAll(".exam select, .exam input").forEach((el) => el.addEventListener("input", shape));
+    app.querySelectorAll("[data-ex]").forEach((c) => (c.onclick = () => { const x = c.dataset.ex; const mm = NEED[x] && NEED[x].kind ? NEED[x] : guess(x); M = { kind: mm.kind || "etc", year: mm.year || String(ny), month: mm.month || "", grade: mm.grade || "", name: mm.kind === "etc" || !mm.kind ? x : "" }; draw(); }));
+    shape();
+    document.getElementById("save").onclick = save;
+  }
+  // 이름만 있는 시험(등급컷만 넣은 시험)에서 시험 정보 되살리기
+  function guess(x) {
+    let r;
+    if ((r = /^(\d{4})년 (\d{1,2})월 (고[123]) 전국연합학력평가$/.exec(x))) return { kind: "hak", year: r[1], month: r[2], grade: r[3] };
+    if ((r = /^(\d{4})년 (\d{1,2})월 모의평가/.exec(x))) return { kind: "mo", year: r[1], month: r[2] };
+    if ((r = /^(\d{4})학년도 수능$/.exec(x))) return { kind: "sat", year: String(+r[1] - 1) };
+    if ((r = /^(\d{4})년 (\d{1,2})월 리뉴젠 모의고사(?: \((고[123])\))?$/.exec(x))) return { kind: "renew", year: r[1], month: r[2], grade: r[3] || "" };
+    return { kind: "etc", name: x };
+  }
+  const val = (id) => (document.getElementById(id) || {}).value || "";
+  function table(l) {
+    const tb = document.getElementById("tb");
+    if (!l) { tb.innerHTML = ""; return; }
+    const have = HAVE[l] || {};
+    let grp = "";
+    const srcs = [...new Set(Object.values(have).map((c) => c.src).filter(Boolean))];
+    document.getElementById("src").value = srcs[0] || "";
+    tb.innerHTML = `<table><thead><tr><th>과목</th>${[1, 2, 3, 4, 5, 6, 7, 8].map((g) => `<th>${g}등급</th>`).join("")}</tr></thead><tbody>${subjRows(M).map(([key, name, g]) => {
+      const c = have[key] ? have[key].cuts : null, head = g !== grp ? `<tr class="grp"><td colspan="9">${esc(g)}</td></tr>` : "";
+      grp = g;
+      return `${head}<tr data-key="${esc(key)}"><td>${name}</td>${[0, 1, 2, 3, 4, 5, 6, 7].map((i) => `<td><input inputmode="decimal" data-i="${i}" value="${c ? esc(String(+c[i])) : ""}" placeholder="${ABS[key] ? ABS[key][i] : ""}"></td>`).join("")}</tr>`;
+    }).join("")}</tbody></table>`;
+    tb.querySelectorAll("input").forEach((inp) => inp.addEventListener("input", () => {
+      const parts = inp.value.trim().split(/[\s,\t]+/).filter(Boolean);
+      if (parts.length > 1) { const row = inp.closest("tr").querySelectorAll("input"); const st = +inp.dataset.i; parts.slice(0, 8 - st).forEach((p, j) => (row[st + j].value = p)); }
+    }));
+  }
+  async function save() {
+    const l = label(M), bt = document.getElementById("save"), msg = (h) => (document.getElementById("m").innerHTML = h);
+    if (!l) return msg(`<div class="msg err">시험 정보를 골라 주세요.</div>`);
+    const have = HAVE[l] || {}, src = val("src").trim(), jobs = []; let bad = false;
+    document.querySelectorAll("#tb tr[data-key]").forEach((tr) => {
+      const key = tr.dataset.key, ins = [...tr.querySelectorAll("input")], v = ins.map((i) => i.value.trim());
+      ins.forEach((i) => i.classList.remove("bad"));
+      if (v.every((x) => !x)) { if (have[key]) jobs.push([key, null]); return; }
+      const n = v.map((x) => (/^\d{1,3}(\.\d{1,2})?$/.test(x) ? +x : NaN));
+      const ok = n.every((x, i) => !isNaN(x) && x <= 100 && (i === 0 || x <= n[i - 1]));
+      if (!ok) { ins.forEach((i) => i.classList.add("bad")); bad = true; return; }
+      const same = have[key] && have[key].cuts.every((c, i) => +c === n[i]) && (have[key].src || "") === src;
+      if (!same) jobs.push([key, n]);
+    });
+    if (bad) return msg(`<div class="msg err">빨간 줄을 확인해 주세요. 8칸을 모두 채우고, 1등급 → 8등급으로 갈수록 점수가 같거나 낮아야 합니다 (0~100).</div>`);
+    bt.disabled = true; bt.textContent = "저장하는 중…";
+    for (const [key, cuts] of jobs) {
+      const { error } = await sb.rpc("sr_grade_cuts_put", { p_exam: l, p_subj: key, p_cuts: cuts, p_src: src });
+      if (error) { bt.disabled = false; bt.textContent = "저장하고 이 시험 등급 다시 매기기"; return msg(`<div class="msg err">${esc(key)} 저장 실패: ${esc(error.message)}</div>`); }
+    }
+    const { data: n, error } = await sb.rpc("sr_regrade_exam", { p_exam: l });
+    await refreshLists();
+    draw(`<div class="msg ${error ? "err" : "ok"}">${jobs.length ? `${jobs.length}과목 등급컷을 저장했습니다. ` : "바뀐 등급컷이 없습니다. "}${error ? "등급 다시 매기기 실패: " + esc(error.message) : `이 시험을 넣은 학생 ${n || 0}명의 자동 등급을 다시 매겼습니다.`}</div>`);
+  }
+  start();
+}
+</script>
+</body>
+</html>
