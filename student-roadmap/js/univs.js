@@ -152,6 +152,34 @@
   const noNurse = (s) => String(s || "").split(/(?<=\.)\s+/).filter((x) => !/간호/.test(x)).join(" ").trim();
   // 수능최저 글에서 간호 숫자만 뺀다 (간호 기준만 있는 글은 그대로 둔다)
   const csatNoNurse = (s) => String(s || "").replace(/간호 (\d+개 합 )?\d+(~\d+)?, /g, "").replace(/, 간호 (\d+개 합 )?\d+(~\d+)?/g, "").replace(/·간호 등/g, " 등");
+  // 희망 학과의 전년도(2026학년도) 수시 입시결과 (ipgyeol.js)
+  function ipgBlock(t, M, list) {
+    const I = window.SRI;
+    if (!I) return "";
+    const gs = I.groupsOf(t, M);
+    if (!gs.length) return "";
+    const n2 = (v) => (v == null ? "" : String(v));
+    const gedOK = (u, r) => { if (!/^교과/.test(r.t)) return false; const m = /\((.+)\)/.exec(r.t); return !m || u.jt.includes(m[1].replace(/^학생부/, "")); };
+    let body = "";
+    const pend = [];
+    list.forEach((x) => {
+      const u = x.u, rows = I.rowsFor(u.k, gs);
+      if (I.PENDING[u.k]) { pend.push(`<a href="${esc(I.PENDING[u.k].url)}" target="_blank" rel="noopener">${esc(u.name)}</a>`); return; }
+      if (!rows.length) return;
+      const eq = x.res && x.res.eq ? x.res.eq.g : null;
+      rows.forEach((r, i) => {
+        const ok = gedOK(u, r), lim = r.cut != null ? +r.cut : r.avg != null ? +r.avg : null;
+        let cmp = "";
+        if (ok && eq != null && lim != null) cmp = eq <= lim + 0.005 ? `<span class="lv-good">환산 ${eq.toFixed(2)}등급 · 컷 안</span>` : `<span class="lv-risk">환산 ${eq.toFixed(2)}등급 · ${(eq - lim).toFixed(2)}등급 부족</span>`;
+        body += `<tr${ok ? ' class="hl"' : ""}>${i === 0 ? `<th rowspan="${rows.length}">${esc(u.name)}<br><a class="tsrcc" href="${esc(I.SRC[u.k])}" target="_blank" rel="noopener">${I.YEAR} 입시결과</a></th>` : ""}<td>${esc(r.t)}${ok ? ' <span class="tag sm">검정고시 지원</span>' : ""}</td><td>${esc(r.d)}${r.note ? ` <small class="mute">${esc(r.note)}</small>` : ""}</td><td>${n2(r.q)}</td><td>${r.rate != null ? esc(r.rate) + ":1" : ""}</td><td>${esc(r.fill ?? "")}</td><td>${n2(r.avg)}</td><td>${r.p50 != null ? n2(r.p50) : ""}</td><td>${r.cut != null ? `${n2(r.cut)} <small class="mute">${esc(r.cl)}</small>` : ""}</td><td>${n2(r.low)}</td><td>${cmp}</td></tr>`;
+      });
+    });
+    if (!body && !pend.length) return "";
+    const gname = gs.map((g) => I.GROUPS[g].name).join("·");
+    return `<h3>희망 학과 전년도 입시결과 <small class="mute">${I.YEAR}학년도 수시 · ${esc(gname)}</small></h3>
+      ${body ? `<div class="tw"><table class="ttab tipg"><thead><tr><th>대학</th><th>전형</th><th>모집단위</th><th>모집</th><th>경쟁률</th><th>충원<br><small>(최종 예비)</small></th><th>평균</th><th>50%컷</th><th>컷</th><th>최저</th><th>이 학생과 비교</th></tr></thead><tbody>${body}</tbody></table></div>` : ""}
+      <p class="tnote">숫자는 각 대학이 공개한 ${I.YEAR}학년도 수시 입시결과의 <b>최종등록자 학생부 등급</b>(9등급제)입니다. 대학마다 공개하는 컷이 달라 '컷' 칸에 이름(70%·75%·80%컷, 커트라인)을 함께 적었고, 빈칸은 자료에 없는 항목입니다. 충북대는 경쟁률 칸이 없어 지원÷모집으로 계산했습니다. '최저'는 합격(등록)한 학생 중 가장 낮은 등급입니다. <span class="tag sm">검정고시 지원</span> 줄은 검정고시로 지원할 수 있는 교과전형이고, '이 학생과 비교'는 위 표의 검정고시 환산(학교 내신 몇 등급 정도)을 그 컷과 견준 참고용입니다(종합전형은 서류 평가라 비교하지 않음). 수능최저는 위 표의 '수능최저' 칸(2027학년도 요강)을 보세요.${pend.length ? ` 아직 넣지 못한 대학: ${pend.join(", ")} (입학처 자료실에서 확인).` : ""}</p>`;
+  }
   function section(t, r) {
     if (!t || !/ged|alt_none/.test(t.path || "")) return "";
     const ged = gedOf(r);
@@ -181,6 +209,7 @@
       ${failAll ? `<p class="tnote lv-risk">아직 60점 미만 과목이 있습니다. 교과전형은 원서 접수 전에 검정고시에 합격해야 지원할 수 있습니다 (예: 충남대 요강 p.21 '원서접수 이전에 합격한 자에 한함'). 그래서 지금은 '추천'을 붙이지 않았습니다. 아래 '다른 점수로 계산해 보기'에 목표 점수를 넣어 보세요.</p>` : ""}
       <div class="tw"><table class="ttab tuniv" data-track="${esc(tr)}" data-nurse="${nurse ? 1 : ""}"><thead><tr><th>대학</th><th>검정고시로 지원할 수 있는 교과전형 · 환산 방법</th><th>이 학생 환산</th><th>수능최저</th><th>${nurse ? "학과" : "참고"}</th><th>근거</th></tr></thead><tbody>${rows}</tbody></table></div>
       <details class="ucalc noprint"><summary>다른 점수로 계산해 보기 (목표 점수 넣기)</summary><div class="ucin">${subjInputs}</div><div class="ucout"></div></details>
+      ${ipgBlock(t, M, list)}
       <p class="tnote"><b>교과전형에 검정고시로 지원할 수 없는 대학</b> (같은 2027학년도 요강 확인): ${NOT_OK.map((x) => `<a href="${esc(x.url)}" target="_blank" rel="noopener">${esc(x.name)}</a>(${esc(x.pages)}) — ${esc(nurse ? x.why : noNurse(x.why))}${nurse && x.hosp ? ` (자대병원: ${hospTxt(x.hosp)})` : ""}`).join(" / ")}</p>
       <p class="tnote">환산 방법·수능최저는 각 대학 <b>2027학년도</b> 수시 모집요강 기준입니다(학생 목표 학년도 요강은 해마다 바뀌니 다시 확인). '이 학생 환산'은 요강의 산출식으로 계산한 값이고, '학교 내신 ○등급'은 같은 요강의 학교 내신 등급별 점수와 비교한 것입니다. <span class="tsrc d">리뉴젠 제안</span> '추천'은 환산 결과·수능최저 유무·진학 목표로 정한 참고용 순서이며 합격 가능성이 아닙니다. 확인한 대학만 넣었습니다(${UNIVS.length + NOT_OK.length}곳).${nurse ? " 자대병원(대학 부속·소속 병원)은 모집요강이 아니라 각 대학·병원 공식 누리집 기준이며, 학생 실습 병원과는 다를 수 있습니다." : ""}</p>`;
   }
@@ -199,7 +228,10 @@
   });
   function sources(t) {
     if (!t || !/ged|alt_none/.test(t.path || "")) return [];
-    return UNIVS.map((u) => ({ title: `${u.name} 2027학년도 수시 모집요강 (검정고시 성적 반영 ${u.pages})`, url: u.url }));
+    const out = UNIVS.map((u) => ({ title: `${u.name} 2027학년도 수시 모집요강 (검정고시 성적 반영 ${u.pages})`, url: u.url }));
+    const I = window.SRI, M = window.SRM ? window.SRM.find(t.major) : null;
+    if (I && I.groupsOf(t, M).length) Object.entries(I.SRC).forEach(([k, url]) => { const u = UNIVS.find((x) => x.k === k); if (u) out.push({ title: `${u.name} ${I.YEAR}학년도 수시 입시결과`, url }); });
+    return out;
   }
 
   window.SRU = { UNIVS, NOT_OK, EXCLUDE, gedOf, calc, section, sources };
