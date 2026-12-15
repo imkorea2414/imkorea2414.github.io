@@ -19,6 +19,41 @@
   const ymRange = (a, b) => { const out = []; for (let x = a; x <= b && out.length < 120; x = ymAdd(x, 1)) out.push(x); return out; };
   const mOf = (ym) => +ym.split("-")[1];
   const autoLabel = (s) => (s.from && s.to ? (s.from === s.to ? `${mOf(s.from)}월` : `${mOf(s.from)}-${mOf(s.to)}월`) : "");
+  // ── 자동 채우기: ① 구간 칸을 정하면 뒤 구간이 한 단계씩 올라가며 채워진다 ──
+  const LADDER = ["base", "ma", "mb", "a", "b", "c"];
+  const TONG = (sub) => sub === "과학" || sub === "사회";
+  function autoText(lv, sub) {
+    if (lv === "base") return `기초 ${sub}`;
+    if (lv === "ma") return `중A ${sub}`;
+    if (lv === "mb") return `중B ${sub}`;
+    if (lv === "a") return TONG(sub) ? `통합${sub}` : `고A ${sub}`;
+    if (lv === "b") return TONG(sub) ? `고B 통합${sub}` : `고B ${sub}`;
+    return TONG(sub) ? `통합${sub} 기출 (수능)` : `고C ${sub} (수능)`;
+  }
+  // 선생님이 쓴 칸(auto 아님)을 기준으로, 비어 있거나 자동으로 채운 칸만 다시 채운다
+  function autofill(ep, sub) {
+    if (!ep.autoOK || !ep.subjects.includes(sub)) return;
+    const row = ep.cells[sub]; if (!row) return;
+    let base = null;
+    for (let i = 0; i < row.length; i++) {
+      const c = row[i];
+      if (ep.stars[i] && ep.stars[i].on) continue; // 전 과목 묶음 구간은 건너뛴다 (단계도 그대로)
+      const mine = !c.auto && (c.text.trim() || c.level === "gap") && !(i > 0 && c.join);
+      if (mine) { base = { text: c.text.trim(), level: c.level }; continue; }
+      if (i > 0 && c.join && !c.auto) continue; // 선생님이 이어 붙인 칸은 그대로
+      if (!c.auto && c.text.trim()) continue;
+      if (!base) { if (c.auto) row[i] = { text: "", level: "a", join: false }; continue; }
+      const k = LADDER.indexOf(base.level);
+      const next = k < 0 ? { ...base } : { level: LADDER[Math.min(k + 1, LADDER.length - 1)], text: "" };
+      if (k >= 0) next.text = autoText(next.level, sub);
+      // 앞 칸과 같은 내용(고C에 닿았거나 토익처럼 그대로 가는 칸)이면 하나의 막대로 잇는다
+      const prev = row[i - 1], same = i > 0 && !(ep.stars[i - 1] && ep.stars[i - 1].on) && prev && prev.text.trim() === next.text && prev.level === next.level;
+      row[i] = { text: next.text, level: next.level, join: !!same, auto: true };
+      base = next;
+    }
+  }
+  // 이미 짜인 로드맵(① 뒤에 선생님이 쓴 칸이 있음)은 자동 채우기를 켜지 않는다
+  const isEmptyPlan = (ep) => ep.subjects.every((sub) => (ep.cells[sub] || []).every((c, i) => i === 0 || !c.text.trim()));
   // 나누는 방식: 각 덩어리의 [시작월, 끝월] (끝월이 시작월보다 작으면 다음 해로 넘어감)
   const PRESETS = {
     renewgen: { name: "리뉴젠 기본 (1-3월 · 4-8월 · 9-12월)", parts: [[1, 3], [4, 8], [9, 12]] },
@@ -97,6 +132,7 @@
       }
     });
     delete ep.blocks;
+    ep.autoOK = isEmptyPlan(ep);
     return ep;
   }
   function fromEdit(ep) {
@@ -140,7 +176,7 @@
     delete p.curMode;
     p.tags = arr(ep.tags).filter((t) => t.tag || t.text);
     if (!p.extras.length) delete p.extras;
-    delete p.cells; delete p.stars;
+    delete p.cells; delete p.stars; delete p.autoOK;
     return p;
   }
 
@@ -239,7 +275,7 @@
             <label class="f">과목 <small>쉼표로 구분</small></label><input class="i sm" id="subj" value="${esc(ep.subjects.join(", "))}">
             <label class="f">따로 하는 학습 줄 <small>기탄수학 같은 개별학습처럼 과목 수업과 따로 표시할 줄. 토익·어학원 집중 기간에도 가려지지 않습니다 (쉼표로 구분)</small></label>
             <div class="row2"><input class="i sm" id="extras" value="${esc(ep.extras.join(", "))}" placeholder="개별학습">${ep.extras.includes("개별학습") ? "" : `<button type="button" class="btn sm" data-act="addx">+ 개별학습 줄</button>`}</div>
-            <p class="hint">토익·어학원(예: 인투어학원) 집중 기간은 '전 과목 묶음'을 체크하고 색을 <b>토익·어학원 집중</b>으로 고르세요. 영어만 토익으로 바꾸는 기간이면 영어 칸에서 같은 색을 고르면 됩니다.</p>
+            ${ep.autoOK ? `<p class="hint"><b>자동 채우기 켜짐:</b> ① 구간 칸에 과정을 쓰고 색을 고르면, 뒤 구간이 한 단계씩(기초 → 중A → 중B → 고A → 고B → 고C·수능) 자동으로 채워집니다. 흐린 글씨가 자동 칸이고, 고치면 그 칸부터 다시 이어집니다.</p>` : ""}<p class="hint">토익·어학원(예: 인투어학원) 집중 기간은 '전 과목 묶음'을 체크하고 색을 <b>토익·어학원 집중</b>으로 고르세요. 영어만 토익으로 바꾸는 기간이면 영어 칸에서 같은 색을 고르면 됩니다.</p>
             <div class="tw"><table class="edt"><thead><tr><th>과목</th>${segH}</tr></thead><tbody>
               <tr class="star"><th>전 과목 묶음</th>${ep.segments.map((s, i) => {
                 const st = ep.stars[i], canJoin = i > 0 && st.on && ep.stars[i - 1].on;
@@ -251,7 +287,7 @@
                 if (ep.stars[i].on) return `<td class="off">전 과목 묶음</td>`;
                 const c = ep.cells[sub][i], canJoin = i > 0 && !ep.stars[i - 1].on;
                 const jo = canJoin ? `<label class="ck"><input type="checkbox" data-p="cells.${sub}.${i}.join" ${c.join ? "checked" : ""}> 앞 칸과 이어서</label>` : "";
-                return `<td>${jo}${canJoin && c.join ? `<div class="joined">← 하나의 막대</div>` : input(`cells.${sub}.${i}.text`, c.text, 'placeholder="고A 국어"') + lvSel(`cells.${sub}.${i}.level`, c.level)}</td>`;
+                return `<td${c.auto ? ' class="auto" title="① 구간을 바탕으로 자동으로 채운 칸입니다. 고치면 이 칸이 새 기준이 됩니다."' : ""}>${jo}${canJoin && c.join ? `<div class="joined">← 하나의 막대</div>` : input(`cells.${sub}.${i}.text`, c.text, 'placeholder="고A 국어"') + lvSel(`cells.${sub}.${i}.level`, c.level)}</td>`;
               }).join("")}</tr>`).join("")}
               ${ep.extras.map((sub) => `<tr class="xrow"><th>${esc(sub)}<small>따로 표시</small></th>${ep.segments.map((s, i) => {
                 const c = ep.cells[sub][i], canJoin = i > 0;
@@ -289,11 +325,13 @@
         if (m && t.checked) {
           const ep = curEp(), i = +m[2], row = m[1] ? ep.cells[m[1]] : ep.stars;
           let k = i - 1; while (k > 0 && row[k].join) k--;
-          row[i].text = row[k].text; row[i].level = row[k].level;
+          row[i].text = row[k].text; row[i].level = row[k].level; row[i].auto = false;
         }
+        if (curEp().autoOK) curEp().subjects.forEach((sub) => autofill(curEp(), sub));
         E.dirty = true; render(); return;
       }
       setPath(curEp(), p, t.value);
+      { const m = /^cells\.(.+)\.(\d+)\.(text|level)$/.exec(p); if (m) { const c = curEp().cells[m[1]][+m[2]]; if (c.auto) { c.auto = false; t.closest("td") && t.closest("td").classList.remove("auto"); } if (m[3] === "level" && curEp().autoOK) { autofill(curEp(), m[1]); E.dirty = true; render(); return; } } }
       if (/^segments\.\d+\.(to|from)$/.test(p)) { chain(curEp()); E.dirty = true; render(); return; }
       if (/^(startYear|endYear|ageStart|curMode|startMonth)$/.test(p) && t.tagName === "SELECT") { E.dirty = true; render(); return; }
       if (/^(title)$/.test(p)) { const b = el.querySelector(`.tab[data-i="${E.i}"]`); if (b) b.textContent = t.value || `계획 ${E.i + 1}`; }
@@ -310,6 +348,7 @@
           const n = ep.segments.length, cells = {};
           rowsOf(ep).forEach((s) => (cells[s] = ep.cells[s] || Array.from({ length: n }, () => newCell(ep, s))));
           ep.cells = cells;
+          if (ep.autoOK) ep.subjects.forEach((sub) => autofill(ep, sub));
         });
       } else if (t.id === "from" && t.value !== "") {
         const o = E.others[+t.value];
@@ -319,6 +358,9 @@
         if (report) { ep.faith = report.faith || ep.faith; ep.life = report.life || ep.life; }
         else { ep.faith = (student.input && student.input.faith) || ""; ep.life = (student.input && student.input.life) || ""; }
         E.eps.push(ep); E.i = E.eps.length - 1; E.dirty = true; E.note = `${o.label}을(를) 복사했습니다. 이 학생에 맞게 고친 뒤 저장하세요.`; E.err = false; render();
+      } else if (/^cells\.(.+)\.\d+\.text$/.test(t.dataset.p || "") && curEp() && curEp().autoOK) {
+        const sub = /^cells\.(.+)\.\d+\.text$/.exec(t.dataset.p)[1];
+        autofill(curEp(), sub); render();
       } else if (/^(segments\.\d+\.label|startYear|endYear|ageStart)$/.test(t.dataset.p || "")) render();
     };
     el.onclick = async (e) => {
@@ -349,6 +391,7 @@
         ep.segments.push({ label: "", from, to });
         if (+to.slice(0, 4) > +ep.endYear) ep.endYear = +to.slice(0, 4);
         ep.stars.push({ on: false, text: "", level: "focus", join: false }); rowsOf(ep).forEach((s) => ep.cells[s].push(newCell(ep, s)));
+        if (ep.autoOK) ep.subjects.forEach((sub) => autofill(ep, sub));
       });
       else if (a === "quick") {
         const ep = curEp();
@@ -363,10 +406,11 @@
           const n = ep2.segments.length;
           ep2.stars = Array.from({ length: n }, () => ({ on: false, text: "", level: "focus", join: false }));
           rowsOf(ep2).forEach((sub) => (ep2.cells[sub] = Array.from({ length: n }, () => newCell(ep2, sub))));
+          ep2.autoOK = true;
         });
         E.note = "기간을 만들었습니다. 이제 아래 '과목별 학습' 칸을 채우세요."; E.err = false; render();
       }
-      else if (a === "delseg") reshape((ep) => { ep.segments.splice(i, 1); ep.stars.splice(i, 1); rowsOf(ep).forEach((s) => ep.cells[s].splice(i, 1)); chain(ep); });
+      else if (a === "delseg") reshape((ep) => { ep.segments.splice(i, 1); ep.stars.splice(i, 1); rowsOf(ep).forEach((s) => ep.cells[s].splice(i, 1)); chain(ep); if (ep.autoOK) ep.subjects.forEach((sub) => autofill(ep, sub)); });
       else if (a === "up" || a === "down") {
         const j = a === "up" ? i - 1 : i + 1;
         if (j < 0 || j >= n()) return;
@@ -413,5 +457,5 @@
     });
   }
 
-  window.SRE = { open, blank, toEdit, fromEdit };
+  window.SRE = { open, blank, toEdit, fromEdit, autofill };
 })();

@@ -85,6 +85,8 @@ select.i.sm{padding:6px 6px}
 .edt td{vertical-align:top;padding:6px !important;white-space:normal !important;min-width:130px}
 .edt td .i{width:100%;margin-bottom:4px}
 .edt td.off{color:var(--mute);background:#eef7f3;font-size:13px}
+.edt td.auto{background:#f7f9fc}
+.edt td.auto .i{color:#7a8494;font-style:italic}
 .edt tr.star td,.edt tr.star th{background:#f3fbf7}
 .ck{display:flex;gap:6px;align-items:center;font-size:13px;margin-bottom:4px}
 .newbox{margin-top:18px;border-top:1px dashed var(--line);padding-top:12px}
