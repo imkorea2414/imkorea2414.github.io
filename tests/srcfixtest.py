@@ -116,7 +116,7 @@ with sync_playwright() as p:
         pt = pg.evaluate("(() => { const ws = [...document.querySelectorAll('#reader .w')].filter(w => { const r = w.getBoundingClientRect(); const x = r.left + r.width / 2, y = r.top + r.height / 2;"
                          " return r.width > 0 && x > 0 && y > 0 && x < innerWidth && y < innerHeight && document.elementFromPoint(x, y) === w; });"
                          " const w = ws[Math.floor(ws.length * 0.8)]; const r = w.getBoundingClientRect(); return [r.left + r.width / 2, r.top + r.height / 2]; })()")
-        pg.mouse.click(pt[0], pt[1]); pg.wait_for_timeout(100); pg.click('#markOk'); pg.wait_for_timeout(200)
+        pg.mouse.click(pt[0], pt[1]); pg.wait_for_timeout(100); pg.click('#rdMarkOk'); pg.wait_for_timeout(200)
         pg.locator('#scale9 button', has_text=re.compile(r'^4$')).click()
         for fs in pg.query_selector_all('#mcqs fieldset'): fs.query_selector('.opts button').click()
         pg.click('#qSubmit'); pg.wait_for_timeout(200)

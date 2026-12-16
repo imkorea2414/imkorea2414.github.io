@@ -3010,8 +3010,10 @@ reader.addEventListener('click', e => {
   w.classList.add('mk');
   RS.mark = { c, word: w.textContent };
   const u = RS.unit === 'chars' ? T('uChars') : T('uWords');
-  $('#markBar').innerHTML = '<span>' + T('markSel', { w: esc(w.textContent), n: nf(c), u }) + '</span><button class="btn solid" id="markOk">' + T('confirm') + '</button>';
-  $('#markOk').addEventListener('click', () => goQuiz(RS.mark.c, 60));
+  // 확인 버튼은 id를 따로 쓰고, 방금 만든 버튼에 직접 동작을 붙인다 (2026-12-16 BUG-01: 시각능력 측정 화면의 확인 버튼과 같은 id여서
+  // 측정 뒤에는 숨은 그 버튼에 동작이 붙고, 보이는 버튼은 눌러도 넘어가지 않았다)
+  $('#markBar').innerHTML = '<span>' + T('markSel', { w: esc(w.textContent), n: nf(c), u }) + '</span><button class="btn solid" id="rdMarkOk">' + T('confirm') + '</button>';
+  $('#markBar').querySelector('#rdMarkOk').addEventListener('click', () => goQuiz(RS.mark.c, 60));
 });
 $('#rdDone').addEventListener('click', () => {
   if (!RS || RS.phase !== 'read') return;
