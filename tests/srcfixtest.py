@@ -9,7 +9,7 @@ import os, json, re
 from playwright.sync_api import sync_playwright
 URL = 'file://' + __import__('pathlib').Path(__file__).resolve().parent.parent.joinpath('index.html').as_posix()
 ENGINE = os.environ.get('BROWSER', 'chromium')
-NAV = "l => [...document.querySelectorAll('#tabbar button, .nav button')].find(b => b.offsetParent && b.textContent == l).click()"
+NAV = "l => [...document.querySelectorAll('#tabbar button, .nav button')].find(b => b.offsetParent && (b.dataset.tab || b.textContent) == l).click()"
 CAL = {'pxPerMm': 3.9, 'distance': 40}
 OLD = {'date': '2026-11-01', 'ts': 1, 'lang': 'ko', 'unit': 'chars', 'passage': 'ko-lighthouse', 'mode': 'normal', 'elapsed': 60,
        'count': 900, 'speed': 900, 'self9': 7, 'correct': 2, 'total': 3, 'comp': 67, 'rei': 603}   # 이전 방식: 900 × 67%

@@ -1,3 +1,4 @@
+# 2026-12-16: 학생 로드맵(/student-roadmap/, 서비스 워커 없음, sr- 로 시작하는 이름 사용)도 함께 본다.
 # 같은 사이트(imkorea2414.github.io)의 두 앱이 오프라인 캐시를 서로 지우지 않는지 (2026-12-07).
 # 속독 앱 서비스 워커(scope /, 캐시 sr-…)와 숙제 알림장(scope /homework-app/, 캐시 hw-…)은 Cache Storage를 함께 쓴다.
 # 예전에는 둘 다 새 버전이 활성화될 때 "자기 이름이 아닌 캐시를 전부" 지워서, 한쪽이 업데이트되면 다른 쪽 오프라인이 깨졌다.
@@ -35,7 +36,7 @@ def wait_eval(pg, expr, ms=20000):
 
 d = pathlib.Path(tempfile.mkdtemp(prefix='coexist-'))
 for f in ['index.html', 'privacy.html', 'manifest.webmanifest', 'sw.js']: shutil.copy(ROOT / f, d / f)
-for sub in ['icons', 'fonts', 'homework-app']: shutil.copytree(ROOT / sub, d / sub)
+for sub in ['icons', 'fonts', 'homework-app', 'student-roadmap']: shutil.copytree(ROOT / sub, d / sub)
 # 숙제 앱은 https에서만 서비스 워커를 등록한다. 이 테스트 사본에서만 localhost도 허용한다 (저장소 파일은 그대로)
 hwi = d / 'homework-app/index.html'; HW_REG = 'location.protocol==="https:"'
 assert HW_REG in hwi.read_text(), 'homework-app registration condition changed: update this test'
@@ -60,6 +61,15 @@ with sync_playwright() as p:
     pg.wait_for_timeout(500)
     k1 = pg.evaluate(KEYS); print('1 both installed:', k1, '| speed fonts cached:', n_font)
     check(SRV in k1 and HWV in k1 and n_font > 0, f'1 caches {k1}, fonts {n_font}')
+    # 1b. 학생 로드맵: 속독 서비스 워커가 손대지 않아야 함 (캐시에 담지 않음). 이름이 sr- 로 시작하는 다른 앱 캐시도 지우면 안 됨
+    pg.evaluate("caches.open('sr-score-draft-test').then(c => c.put('/student-roadmap/x', new Response('x')))")
+    try: pg.goto(base + 'student-roadmap/'); pg.wait_for_timeout(500)
+    except Exception as e: print('1b roadmap online navigation:', str(e).splitlines()[0][:80])
+    rm_cached = pg.evaluate("caches.open('%s').then(c => c.keys()).then(k => k.filter(r => new URL(r.url).pathname.startsWith('/student-roadmap')).length)" % SRV)
+    rm_ok = pg.evaluate("!document.querySelector('#dash')")
+    print('1b roadmap page (not speed app)', rm_ok, '| speed cache entries for roadmap', rm_cached)
+    check(rm_ok and rm_cached == 0, f'1b roadmap handled by speed app or cached ({rm_ok}, {rm_cached})')
+    pe.clear()   # 로드맵 페이지는 외부 요청을 막아 둔 상태라 그 페이지의 오류는 이 테스트 대상이 아님
 
     # 2. 숙제 앱 업데이트 → 속독 캐시가 남아야 함
     backdate(d)
@@ -72,12 +82,13 @@ with sync_playwright() as p:
 
     # 3. 속독 앱 업데이트 → 숙제 캐시가 남아야 함, 옛 속독 캐시는 지워짐
     backdate(d)
-    sw = d / 'sw.js'; SRV2 = SRV + '-next'
+    sw = d / 'sw.js'; SRV2 = 'sr-v' + str(int(SRV.split('v')[-1]) + 1)
     sw.write_text(sw.read_text().replace(f"VERSION = '{SRV}'", f"VERSION = '{SRV2}'"))
     pg.goto(base)
     check(wait_eval(pg, f"caches.keys().then(k => k.includes('{SRV2}') && !k.includes('{SRV}'))"), 'speed update did not activate / old sr cache not removed')
     k3 = pg.evaluate(KEYS); print('3 after speed update:', k3)
     check(HWV2 in k3, f'3 homework cache removed by speed update {k3}')
+    check('sr-score-draft-test' in k3, f'3 other app cache with sr- name removed by speed update {k3}')
 
     # 4. 오프라인
     if ENGINE == 'webkit':
@@ -103,6 +114,13 @@ with sync_playwright() as p:
         print('4 offline: speed app', app, '| font errors', ferr, '| homework page (not speed app)', hw_ok, '| no-slash not speed app', noslash_ok)
         check(app and ferr == 0, f'4 speed offline app {app} font errors {ferr}')
         check(hw_ok, '4 homework offline page replaced by speed app or empty')
+        for path in ['student-roadmap/', 'student-roadmap']:
+            try:
+                pg.goto(base + path); pg.wait_for_timeout(300)
+                ok = not pg.evaluate("!!document.querySelector('#dash')")
+            except Exception: ok = True   # 서비스 워커가 없는 앱이므로 브라우저 오프라인 화면은 정상
+            print('4 offline /' + path, 'not speed app', ok)
+            check(ok, f'4 /{path} offline opened the speed app')
         ctx.set_offline(False)
     check(not pe, f'page errors {pe[:2]}')
     b.close()

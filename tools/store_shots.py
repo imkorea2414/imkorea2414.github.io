@@ -40,7 +40,7 @@ def seed():
     return {'sr-proto-v1': trains, 'sr-proto-meas-v1': meas, 'sr-proto-prog-v1': {'day': 12, 'done': done},
             'sr-proto-calib-v1': {'pxPerMm': 3.78, 'distance': 40, 'aDiam': 6, 'aGap': 11.8, 'bDiam': 7, 'bSpan': 251}}
 
-NAV = "l => [...document.querySelectorAll('#tabbar button, .nav button')].find(b => b.offsetParent && b.textContent == l).click()"
+NAV = "l => [...document.querySelectorAll('#tabbar button, .nav button')].find(b => b.offsetParent && (b.dataset.tab || b.textContent) == l).click()"
 
 def open_ctx(b, w, h, dpr):
     ctx = b.new_context(viewport={'width': w, 'height': h}, device_scale_factor=dpr, locale='ko-KR', color_scheme='light',

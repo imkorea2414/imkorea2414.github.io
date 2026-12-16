@@ -381,6 +381,8 @@ svg.stage g.sp.flip{animation:flip .26s ease-out}
 .reader .w.mk{background:var(--signal);color:var(--paper)}
 .markbar{display:flex;visibility:hidden;align-items:center;justify-content:center;gap:16px;flex-wrap:wrap;padding:14px 32px;border-top:1px solid var(--line);font-size:15px;min-height:72px}
 .markbar.on{visibility:visible}
+.hud .na{visibility:hidden}
+.na-txt{font-family:var(--sans,inherit);font-size:16px;font-weight:500;color:var(--muted)}
 .markbar b{font-weight:600}
 .markbar .btn{height:44px}
 .rhud{grid-template-columns:1.2fr 1fr 1.6fr}
@@ -494,6 +496,7 @@ svg.stage g.sp.flip{animation:flip .26s ease-out}
   /* the menu scrolls sideways, which clips; padding gives the larger area room inside it */
   .nav{padding:10px 11px;margin:-10px -11px}
   .nav button::after{inset:-10px -11px}
+  .nav button{min-width:22px;text-align:center}   /* 짧은 탭 이름("홈")도 눌리는 폭 44px 이상 (2026-12-16) */
   .textbtn::after{inset:-12px -4px}
   .homebtn::after{inset:-11px -4px}
   .rnd::after{inset:-3px}
@@ -533,7 +536,7 @@ svg.stage g.sp.flip{animation:flip .26s ease-out}
     <div class="hero">
       <div>
         <div class="day num" id="dayNum">DAY 1<span class="of">/ 48</span></div>
-        <div class="lvl"><b id="lvlNum">LEVEL 1</b> <span id="lvlName"></span><span class="alldone" id="allDone" hidden></span><button class="textbtn tolink" id="toCurr" data-i="toCurr"></button></div>
+        <div class="lvl"><b id="lvlNum"></b> <span id="lvlName"></span><span class="alldone" id="allDone" hidden></span><button class="textbtn tolink" id="toCurr" data-i="toCurr"></button></div>
       </div>
       <button class="start" id="dashStart"></button>
     </div>
@@ -777,7 +780,7 @@ svg.stage g.sp.flip{animation:flip .26s ease-out}
   <div class="pbar">
     <div class="pname">
       <div class="t" id="pTag"></div>
-      <div class="n"><span id="pName"></span><span class="lv" id="pLv">LEVEL 1</span></div>
+      <div class="n"><span id="pName"></span><span class="lv" id="pLv"></span></div>
     </div>
     <button class="pausebtn" id="pauseBtn" data-ia="pauseL"><i></i></button>
   </div>
@@ -801,10 +804,10 @@ svg.stage g.sp.flip{animation:flip .26s ease-out}
     </div>
   </div>
   <div class="hud">
-    <div class="time"><div class="l">TIME</div><div class="v" id="hTime">0:00</div></div>
-    <div><div class="l">ROUND</div><div class="v" id="hRound">1 / 1</div></div>
-    <div id="hAccBox"><div class="l">ACCURACY</div><div class="v" id="hAcc">—</div></div>
-    <div><div class="l">PACE</div>
+    <div class="time"><div class="l" data-i="hudTime"></div><div class="v" id="hTime">0:00</div></div>
+    <div><div class="l" data-i="hudRound"></div><div class="v" id="hRound">1 / 1</div></div>
+    <div id="hAccBox"><div class="l" data-i="hudAcc"></div><div class="v" id="hAcc">—</div></div>
+    <div id="hPaceBox"><div class="l" data-i="hudPace"></div>
       <div class="pace"><button id="paceDown" data-ia="slower">−</button><div class="v" id="hPace">1.0×</div><button id="paceUp" data-ia="faster">+</button></div>
     </div>
   </div>
@@ -833,26 +836,26 @@ svg.stage g.sp.flip{animation:flip .26s ease-out}
 <!-- RESULT -->
 <section class="screen" id="result" data-ia="resultLabel">
   <div class="wrap narrow result">
-    <h1 id="rHead">TRAINING COMPLETE</h1>
+    <h1 id="rHead" data-i="rDone"></h1>
     <div class="tag" id="rTag"></div>
     <div class="rgrid">
-      <div><div class="v num" id="rTime">0:00</div><div class="l">Time</div></div>
-      <div><div class="v num" id="rRounds">1/1</div><div class="l">Rounds</div></div>
+      <div><div class="v num" id="rTime">0:00</div><div class="l" data-i="rTimeL"></div></div>
+      <div><div class="v num" id="rRounds">1/1</div><div class="l" data-i="rRoundsL"></div></div>
       <div><div class="v num" id="rAcc">—</div><div class="l" data-i="accIntro"></div></div>
       <div><div class="v num" id="rPace">1.0<small>×</small></div><div class="l" data-i="avgPace"></div></div>
     </div>
     <dl class="cmp">
-      <div><dt>Personal Best</dt><dd id="rBest">—</dd></div>
-      <div><dt>Previous Record</dt><dd id="rPrev"></dd></div>
+      <div><dt data-i="bestL"></dt><dd id="rBest">—</dd></div>
+      <div><dt data-i="prevL"></dt><dd id="rPrev"></dd></div>
       <div><dt id="rPassL"></dt><dd id="rPasses">0</dd></div>
-      <div><dt>Blinks</dt><dd id="rBlink">—</dd></div>
-      <div id="rTurnRow" hidden><dt>Page turns</dt><dd id="rTurn">—</dd></div>
-      <div id="rPartRow" hidden><dt>Positions</dt><dd id="rPart">—</dd></div>
+      <div><dt data-i="blinksL"></dt><dd id="rBlink">—</dd></div>
+      <div id="rTurnRow" hidden><dt data-i="turnsL"></dt><dd id="rTurn">—</dd></div>
+      <div id="rPartRow" hidden><dt data-i="partsL"></dt><dd id="rPart">—</dd></div>
     </dl>
     <div class="racts">
-      <button class="btn" id="retryBtn">RETRY</button>
-      <button class="btn solid" id="nextBtn">NEXT TRAINING</button>
-      <button class="linkbtn" id="backBtn">BACK TO DASHBOARD</button>
+      <button class="btn" id="retryBtn" data-i="retryB"></button>
+      <button class="btn solid" id="nextBtn" data-i="nextB"></button>
+      <button class="linkbtn" id="backBtn" data-i="homeB"></button>
     </div>
   </div>
 </section>
@@ -862,7 +865,7 @@ svg.stage g.sp.flip{animation:flip .26s ease-out}
   <div class="pbar">
     <div class="pname">
       <div class="t" id="rmTag"></div>
-      <div class="n"><span id="rmName"></span><span class="lv" id="rmLv">LEVEL 1</span></div>
+      <div class="n"><span id="rmName"></span><span class="lv" id="rmLv"></span></div>
     </div>
     <button class="pausebtn" id="rmPauseBtn" data-ia="pauseL"><i></i></button>
   </div>
@@ -879,10 +882,10 @@ svg.stage g.sp.flip{animation:flip .26s ease-out}
     </div>
   </div>
   <div class="hud">
-    <div class="time"><div class="l">TIME</div><div class="v" id="rmTime">0:00</div></div>
-    <div><div class="l">ROUND</div><div class="v" id="rmRound">1 / 1</div></div>
-    <div><div class="l">ACCURACY</div><div class="v" id="rmAcc">—</div></div>
-    <div><div class="l">PACE</div>
+    <div class="time"><div class="l" data-i="hudTime"></div><div class="v" id="rmTime">0:00</div></div>
+    <div><div class="l" data-i="hudRound"></div><div class="v" id="rmRound">1 / 1</div></div>
+    <div><div class="l" data-i="hudAcc"></div><div class="v" id="rmAcc">—</div></div>
+    <div><div class="l" data-i="hudPace"></div>
       <div class="pace"><button id="rmPaceDown" data-ia="slower">−</button><div class="v rmpace" id="rmPace">—</div><button id="rmPaceUp" data-ia="faster">+</button></div>
     </div>
   </div>
@@ -908,8 +911,8 @@ svg.stage g.sp.flip{animation:flip .26s ease-out}
   </div>
   <div class="markbar" id="markBar" aria-live="polite"></div>
   <div class="hud rhud">
-    <div class="time"><div class="l">TIME</div><div class="v" id="rdTime">1:00</div></div>
-    <div><div class="l">PAGE</div><div class="v" id="rdPage">1 / 1</div></div>
+    <div class="time"><div class="l" data-i="hudTime"></div><div class="v" id="rdTime">1:00</div></div>
+    <div><div class="l" data-i="hudPage"></div><div class="v" id="rdPage">1 / 1</div></div>
     <div>
       <div class="l" data-i="pagesL"></div>
       <div class="rnav">
@@ -940,7 +943,7 @@ svg.stage g.sp.flip{animation:flip .26s ease-out}
 <!-- MEASUREMENT RESULT -->
 <section class="screen" id="mresult" data-ia="resultLabel">
   <div class="wrap narrow result">
-    <h1>CHECK COMPLETE</h1>
+    <h1 data-i="mDone"></h1>
     <div class="tag" id="mrTag"></div>
     <div class="rgrid">
       <div><div class="v num" id="mrSpeed">0</div><div class="l" id="mrSpeedL"></div></div>
@@ -949,13 +952,13 @@ svg.stage g.sp.flip{animation:flip .26s ease-out}
       <div><div class="v num" id="mrRei">—</div><div class="l" id="mrReiL">R.E.I.</div></div>
     </div>
     <dl class="cmp">
-      <div><dt>Personal Best</dt><dd id="mrBest">—</dd></div>
-      <div><dt>Previous Record</dt><dd id="mrPrev"></dd></div>
+      <div><dt data-i="bestL"></dt><dd id="mrBest">—</dd></div>
+      <div><dt data-i="prevL"></dt><dd id="mrPrev"></dd></div>
       <div><dt data-i="readL"></dt><dd id="mrRead"></dd></div>
     </dl>
     <p class="note" id="mrNote"></p>
     <div class="racts">
-      <button class="btn solid" id="mrBack">BACK TO DASHBOARD</button>
+      <button class="btn solid" id="mrBack" data-i="homeB"></button>
       <div class="cap" id="mrDone" hidden data-i="allDone"></div>
     </div>
   </div>
@@ -970,11 +973,11 @@ const PASSAGES = /*PASSAGES*/[];
 /* =============== i18n =============== */
 const I18N = {
  ko: {
-  title:'Training Player 프로토타입 — Day 1', brand:'속독 트레이닝', navLabel:'주 메뉴', dashLabel:'Dashboard',
-  lvlSub:'Foundation, 초기 과정', allDone:'오늘 훈련을 모두 마쳤어요', calLabel:'화면 보정', todayH:'오늘의 훈련',
+  title:'Training Player 프로토타입 — Day 1', brand:'속독 트레이닝', navLabel:'주 메뉴', dashLabel:'홈',
+  lvlSub:'기초, 초기 과정', allDone:'오늘 훈련을 모두 마쳤어요', calLabel:'화면 보정', todayH:'오늘의 훈련',
   mSpeedL:'최근 독서 속도', mCompL:'최근 문항 정답률', mStreakL:'연속 훈련일', mTimeL:'누적 훈련시간',
   foot:'이 앱은 한 속독 훈련서(이 앱에서는 \'원전\')의 훈련 과정을 화면에서 따라 하도록 만든 독립 서비스이며, 원저자·출판사와 공식적인 관계가 없습니다. 훈련 틀은 원전의 모형을 바탕으로 화면에 맞게 새로 그렸고, 측정·독서용 글은 이 서비스가 직접 썼습니다. 기록은 이 기기에만 저장되며 어디로도 보내지 않습니다.',
-  back:'Dashboard로 돌아가기',
+  back:'홈으로 돌아가기',
   cLead:'책을 30cm 거리에서 볼 때와 같은 크기로 훈련 틀이 보이도록 화면을 맞춥니다. 한 번만 하면 되고, 기기나 앉는 위치가 바뀌면 다시 하세요.',
   c1h:'카드 크기 맞추기', c1d:'신용카드나 교통카드처럼 표준 크기 카드를 화면의 사각형에 대고, 사각형이 카드와 똑같아질 때까지 조절하세요.',
   cardHere:'카드를 여기에 대세요', cardHereTall:'카드를 세로로 세워 여기에 대세요', smaller:'작게', larger:'크게', cardSize:'카드 사각형 크기',
@@ -988,36 +991,37 @@ const I18N = {
   advDesc:'기본값은 원본 책을 자로 잰 값입니다 (2026년 10월 13일 측정). 다른 판본을 쓴다면 직접 재서 고칠 수 있습니다.',
   advA:'기본단계 A-I 모형 (p.54)', advB:'제1단계 B-I 모형 (p.60~61, 두 쪽에 걸친 한 줄)',
   diamL:'원 지름', gapL:'원 중심 간격', spanL:'양 끝 원 중심 거리', srcDist:'원전 시선거리', saveCal:'보정 저장',
-  briefLabel:'훈련 안내', kicker:'LEVEL 1 초기 과정', roundsH:'훈련회수', passageH:'오늘 지문', passageHint:'측정할 때마다 다른 지문이 나옵니다.',
+  briefLabel:'훈련 안내', kicker:'레벨 1 초기 과정', roundsH:'훈련회수', passageH:'오늘 지문', passageHint:'측정할 때마다 다른 지문이 나옵니다.',
   introL:'도입', trainX:'훈련 ×', totalL:'합계', redo:'다시 보정', startL:'시작',
-  playerLabel:'Training Player', pauseL:'일시정지', rotate:'기기를 가로로 돌리면 원이 더 크게 보입니다',
+  playerLabel:'훈련 화면', pauseL:'일시정지', rotate:'기기를 가로로 돌리면 원이 더 크게 보입니다',
   pausedH:'일시정지', pausedP:'준비되면 이어서 하세요. 이어서 하면 같은 자리부터 다시 시작합니다.', resume:'계속하기', endTrain:'훈련 끝내기',
   slower:'느리게', faster:'빠르게',
-  checkLabel:'반응 점검', checkH:'방금 훈련에서 있었던 일을 고르세요', checkSub:'여러 개를 고를 수 있습니다. 기록은 Progress의 반응 기록에 쓰입니다.',
+  hudTime:'시간', hudRound:'회차', hudAcc:'정확도', hudPace:'빠르기', hudPage:'쪽', rDone:'훈련 완료', rStop:'훈련 중단', rTimeL:'시간', rRoundsL:'회차', bestL:'최고 기록', prevL:'지난 기록', blinksL:'깜박임', turnsL:'책장 넘기기', partsL:'훈련 위치', retryB:'다시 하기', nextB:'다음 훈련', nextPre:'다음 · ', homeB:'홈으로', mDone:'측정 완료', lvlW:'레벨', blinkNone:'미입력', notMeasured:'측정 대상 아님',
+  checkLabel:'반응 점검', checkH:'방금 훈련에서 있었던 일을 고르세요', checkSub:'여러 개를 고를 수 있습니다. 기록은 기록 화면의 반응 기록에 쓰입니다.',
   advC:'제2단계 C 모형 (p.66~97, 쪽당 15줄)', advCNote:'추정값입니다. 스캔본에서 제1단계 모형과의 비율로 계산했습니다. 책을 자로 재서 고쳐 주세요: 원 지름, 위아래 줄 간격(원 중심 사이), 한 쪽 안의 줄 길이(왼쪽 원 중심~오른쪽 원 중심), 두 쪽 사이 간격(왼쪽 쪽 오른쪽 원 중심~오른쪽 쪽 왼쪽 원 중심).',
   pitchL:'줄 간격', rowL:'한 쪽 줄 길이', cgapL:'두 쪽 사이 간격',
   s2H:'다른 훈련 미리 해 보기', s2Sub:'48일 과정에서는 날마다 정해진 훈련이 열립니다',
-  rowPlanC:'1:00 원 세기', reviewT:'정리 시간 {m}분', stSoon:'준비 중', rmName:'독서활동 R.M.', dayDone:'Day {d} 완료. 내일 Day {n}이 열립니다', dayFinish:'오늘 훈련 마치기',
+  rowPlanC:'1:00 원 세기', reviewT:'정리 시간 {m}분', stSoon:'준비 중', rmName:'독서활동 R.M.', dayDone:'{d}일차 완료. 내일 {n}일차가 열립니다', dayFinish:'오늘 훈련 마치기',
   turnMsgRm:'<b>책장 넘기기</b> 오른쪽 쪽 아래를 누르거나 → 키',
   progLabel:'진행 기록', pgH1:'진행 기록', pgLead:'날마다 쌓인 측정과 훈련 기록입니다. 기록은 이 기기에만 저장됩니다.',
   pgDays:'마친 날', pgTime:'전체 훈련 시간', pgSpeed:'독서 속도', pgVis:'시각능력', pgDate:'날짜', uPerMin:'개/분', uTimes:'번',
   pgSpeedH:'독서 속도 (1분 형성평가)', pgSpeedSub:'제목부터 1분 동안 읽은 글자 수입니다. 점에 마우스를 올리면 이해도, 문항 정답률, R.E.I.가 보입니다.', reiOldNote:'* 2026년 11월 19일 이전 기록은 R.E.I.를 속도 × 문항 정답률로 계산했습니다. 지금은 원전 방식(속도 × 이해도 9점, 1점 = 10%, p.32)으로 계산합니다. 이전 값은 그대로 보관합니다.',
   pgSpeedNone:'아직 1분 형성평가 기록이 없습니다. 오늘의 훈련 마지막에 1분 형성평가를 하면 여기에 쌓입니다.',
   pgVisH:'시각능력 형성평가', pgVisSub:'원전 p.150의 시각능력 형성평가 그래프를 옮긴 것입니다. 1분 동안 본 원의 개수이며, 점선은 원전이 말하는 1분에 1,200개입니다 (p.154 ⑲).',
-  pgVisRef:'1,200개/분 (p.154 ⑲)', pgVisNone:'아직 시각능력 측정 기록이 없습니다. 제3단계가 시작되는 Day 9부터 날마다 측정합니다. 다른 훈련 목록에서 미리 해 볼 수도 있습니다.',
+  pgVisRef:'1,200개/분 (p.154 ⑲)', pgVisNone:'아직 시각능력 측정 기록이 없습니다. 제3단계가 시작되는 9일차부터 날마다 측정합니다. 다른 훈련 목록에서 미리 해 볼 수도 있습니다.',
   pgDayH:'날짜별 훈련 시간', pgDayNone:'아직 훈련 기록이 없습니다.',
   pgReactH:'자주 나온 반응', pgReactNone:'훈련 뒤 반응 점검에서 고른 항목이 여기에 모입니다.',
   pgBlinkH:'훈련 중 깜박임', pgBlinkNone:'훈련 뒤 깜박임 횟수를 고르면 여기에 모입니다.',
   pgFoot:'훈련 시간에는 도입, 훈련, 1분 측정 시간이 들어가고, 정리 시간은 빠집니다.',
-  trainLabel:'Training', trH1:'전체 훈련', trLead:'이 앱의 훈련을 원전의 단계에 따라 모았습니다. 48일 과정에서는 날마다 정해진 훈련이 열리지만, 여기서는 어느 훈련이든 골라 해 볼 수 있습니다.',
-  trNone:'아직 기록 없음', trRecs:'{n}회 · 마지막 {d}', trFrom:'과정 Day {d}',
-  testLabel:'Test', teH1:'측정', teLead:'독서 속도와 시각능력을 언제든 잴 수 있습니다. 48일 과정에서는 날마다 마지막에 1분 형성평가가 들어 있습니다.',
-  teStart:'측정하기', teFoot:'결과 변화는 Progress 화면의 그래프로 볼 수 있습니다.',
+  trainLabel:'훈련', trH1:'전체 훈련', trLead:'이 앱의 훈련을 원전의 단계에 따라 모았습니다. 48일 과정에서는 날마다 정해진 훈련이 열리지만, 여기서는 어느 훈련이든 골라 해 볼 수 있습니다.',
+  trNone:'아직 기록 없음', trRecs:'{n}회 · 마지막 {d}', trFrom:'과정 {d}일차',
+  testLabel:'측정', teH1:'측정', teLead:'독서 속도와 시각능력을 언제든 잴 수 있습니다. 48일 과정에서는 날마다 마지막에 1분 형성평가가 들어 있습니다.',
+  teStart:'측정하기', teFoot:'결과 변화는 기록 화면의 그래프로 볼 수 있습니다.',
   bkH:'기록 백업', bkSub:'기록은 이 기기 안에만 있습니다. 기기를 바꾸거나 브라우저 데이터를 지우기 전에 파일로 내보내 두면, 다른 기기에서 가져와 이어서 할 수 있습니다. 파일은 직접 고른 곳에만 저장되고 어디로도 전송되지 않습니다.',
   bkExport:'파일로 내보내기', bkImport:'파일에서 가져오기', bkDone:'내보냈습니다: {f}',
   bkBad:'이 앱의 백업 파일이 아니거나 파일이 손상되었습니다.', bkCancel:'가져오기를 취소했습니다.',
-  bkConfirm:'이 기기의 기록을 백업 파일의 기록(훈련 {t}회, 1분 측정 {m}회, Day {d}, {at} 내보냄)으로 바꿉니다. 지금 기록은 사라집니다. 계속할까요?',
-  measC:'측정', markC:'1분이 지났습니다. <b>마지막으로 본 원</b>을 누르세요. 쪽은 ←/→로 오갈 수 있습니다.', markCsel:'원 <b>{n}개</b>까지 봤습니다', visGate:'원전이 말하는 1분에 1,200개(p.154 ⑲)까지 {n}개 남았습니다', visGateOk:'1분에 {n}개 — 원전이 말하는 1,200개(p.154 ⑲) 이상입니다',
+  bkConfirm:'이 기기의 기록을 백업 파일의 기록(훈련 {t}회, 1분 측정 {m}회, {d}일차, {at} 내보냄)으로 바꿉니다. 지금 기록은 사라집니다. 계속할까요?',
+  measC:'측정', markC:'1분이 지났습니다. <b>마지막으로 본 원</b>을 누르세요. 쪽은 ←/→로 오갈 수 있습니다.', markCsel:'고른 원까지 <b>{n}개</b>', visGate:'측정값은 마지막으로 고른 원의 위치까지 센 원 개수입니다(실제로 본 원인지는 앱이 확인하지 않음). 참고 지표: 원전 p.154 ⑲의 1분 1,200개까지 {n}개', visGateOk:'측정값은 마지막으로 고른 원의 위치까지 센 원 개수입니다(실제로 본 원인지는 앱이 확인하지 않음). 참고 지표: 원전 p.154 ⑲의 1분 1,200개 이상',
   countH:'원 하나에서 세는 수', countHint:'원전: "하나, 둘, 셋"을 세며 주시하고, 또는 "하나에서 다섯", "하나에서 일곱"을 센다.',
   vpos_top:'쪽 맨 윗줄', vpos_mid:'쪽 가운데 줄', vpos_bot:'쪽 맨 아랫줄', vpos_topS:'두 쪽 맨 윗줄', vpos_midS:'두 쪽 가운데 줄', vpos_botS:'두 쪽 맨 아랫줄',
   turnH:'책장 넘기기', turnHand:'직접 넘기기', turnAuto:'자동',
@@ -1027,15 +1031,15 @@ const I18N = {
   partH:'훈련 위치', partAll:'4곳 차례로', partHint:'III-1 왼쪽 위, III-2 왼쪽 아래, III-3 오른쪽 위, III-4 오른쪽 아래 (p.74~75). 4곳을 마치면 도입 정확도가 가장 낮은 곳을 알려 드립니다.',
   partAll4:'4곳 + 가장 어려웠던 곳 1회', extraPos:'한 번 더', extraPosMsg:'4곳 가운데 도입 정확도가 가장 낮았던 {p}을(를) 한 번 더 훈련합니다 (원전: 4곳을 마친 뒤 가장 안 되는 곳을 더 연습).', wrapNote:'정리 시간: 원전의 각 단계 뒤 "정리 및 상담활동" 자리입니다 (p.48·174). 이 앱은 상담을 제공하지 않습니다. 눈을 쉬고 훈련 뒤 반응을 돌아보는 시간으로 두며, 타이머는 없습니다.', partWorst:'가장 안 된 곳: {p} (도입 정확도 기준)', partRetry:'이곳만 다시', nextPos:'다음 위치', nextPosMsg:'{p} 위치로 옮깁니다. 도입부터 다시 시작합니다.',
   angleTiny:'책 시야각의 {p}%밖에 안 됩니다. 제2단계는 두 쪽을 펼쳐 보여야 해서 휴대폰으로는 하기 어렵습니다. 태블릿이나 노트북 이상의 화면에서 하세요.',
-  keysC:'훈련 중 Space: 일시정지, ↑/↓: 빠르기, →: 책장 넘기기',
-  blinkH:'훈련 중 눈을 몇 번 깜박였나요? (대략)', blinkFirstH:'처음 깜박인 때는 언제쯤인가요?', blinkHint:'정확하지 않아도 됩니다. 입력한 값은 이 기기 안에만 저장되어 결과 화면과 Progress 화면의 내 기록으로만 보여 주며, 서버나 다른 곳으로 보내지 않습니다. 직접 내보낸 백업 파일에는 함께 들어갑니다.',
-  seeResults:'결과 보기', resultLabel:'결과', accIntro:'Accuracy (도입)', avgPace:'평균 빠르기',
+  keysC:'훈련 중 스페이스바: 일시정지, ↑/↓: 빠르기, →: 책장 넘기기',
+  blinkH:'훈련 중 눈을 몇 번 깜박였나요? (대략)', blinkFirstH:'처음 깜박인 때는 언제쯤인가요?', blinkHint:'정확하지 않아도 됩니다. 입력한 값은 이 기기 안에만 저장되어 결과 화면과 기록 화면의 내 기록으로만 보여 주며, 서버나 다른 곳으로 보내지 않습니다. 직접 내보낸 백업 파일에는 함께 들어갑니다.',
+  seeResults:'결과 보기', resultLabel:'결과', accIntro:'정확도 (도입)', avgPace:'평균 빠르기',
   readerLabel:'1분 형성평가', mTag:'1분 형성평가', mAbortL:'측정 그만두기', rdCdH:'제목부터 읽기 시작합니다', rdCdP:'평소처럼 읽으세요. 1분이 지나면 화면이 멈춥니다.', rdCdPmax:'최대한 빠르게 읽으세요. 1분이 지나면 화면이 멈춥니다.',
   pagesL:'쪽 넘기기', prevPage:'이전 쪽', nextPage:'다음 쪽', rdDone:'다 읽었어요',
   quizLabel:'이해도 확인', qH:'이해도 확인', q9H:'방금 읽은 부분을 얼마나 이해했나요?',
   q9Low:'1 전혀 이해되지 않음', q9High:'9 완전히 이해됨', q9Mid:'5 = 이해되는 것 같기도 하고 안 되는 것 같기도 함 (원전 p.32 척도)',
   compL:'문항 정답률', selfL:'이해도 (9점)', readL:'읽은 양',
-  toDash:'대시보드로 가기', toCurr:'48일 전체 과정 보기', currLabel:'Curriculum', navSoon:'다음 프로토타입에서 열립니다',
+  toDash:'대시보드로 가기', toCurr:'48일 전체 과정 보기', currLabel:'커리큘럼', navSoon:'다음 프로토타입에서 열립니다',
   cuH1:'48일 커리큘럼', cuLead:'원전(이 앱이 바탕으로 한 속독 훈련서)의 훈련 과정을 다섯 단계로 나눴습니다. 매일 한 번, 정해진 훈련을 순서대로 하고 1분 측정으로 마무리합니다. 단계가 올라갈수록 훈련 시간이 길어집니다.',
   cuDetailH:'단계별 하루 훈련'
  },
@@ -1063,6 +1067,7 @@ const I18N = {
   playerLabel:'Training Player', pauseL:'Pause', rotate:'Turn your device sideways to see larger circles',
   pausedH:'Paused', pausedP:'Continue when ready. You will resume from the same spot.', resume:'Resume', endTrain:'End training',
   slower:'Slower', faster:'Faster',
+  hudTime:'TIME', hudRound:'ROUND', hudAcc:'ACCURACY', hudPace:'PACE', hudPage:'PAGE', rDone:'TRAINING COMPLETE', rStop:'TRAINING STOPPED', rTimeL:'Time', rRoundsL:'Rounds', bestL:'Personal Best', prevL:'Previous Record', blinksL:'Blinks', turnsL:'Page turns', partsL:'Positions', retryB:'RETRY', nextB:'NEXT TRAINING', nextPre:'NEXT  ·  ', homeB:'BACK TO DASHBOARD', mDone:'CHECK COMPLETE', lvlW:'LEVEL', blinkNone:'Not entered', notMeasured:'Not measured',
   checkLabel:'Reaction check', checkH:'What happened during that training?', checkSub:'Choose all that apply. These feed the reaction log in Progress.',
   advC:'Stage 2 Format C frames (pp.66–97, 15 rows per page)', advCNote:'These are estimates, worked out from the scan as ratios to the stage 1 frame. Please measure the book with a ruler and correct them: circle diameter, row spacing (center to center), row length within one page (left circle center to right circle center), and the gap between pages (right circle on the left page to left circle on the right page).',
   pitchL:'Row spacing', rowL:'Row length per page', cgapL:'Gap between pages',
@@ -1087,7 +1092,7 @@ const I18N = {
   bkExport:'Export to file', bkImport:'Import from file', bkDone:'Exported: {f}',
   bkBad:'This is not a backup file from this app, or the file is damaged.', bkCancel:'Import cancelled.',
   bkConfirm:'Replace the records on this device with the backup ({t} trainings, {m} one-minute checks, Day {d}, exported {at})? Your current records will be lost.',
-  measC:'Check', markC:'Time is up. Tap the <b>last circle you saw</b>. Use ←/→ to move between pages.', markCsel:'You reached <b>{n} circles</b>', visGate:'{n} to go to the source’s 1,200 a minute (p.154 ⑲)', visGateOk:'{n} a minute — at or above the source’s 1,200 (p.154 ⑲)',
+  measC:'Check', markC:'Time is up. Tap the <b>last circle you saw</b>. Use ←/→ to move between pages.', markCsel:'<b>{n} circles</b> up to the one you tapped', visGate:'The count is the number of circles up to the last circle you tapped (the app does not check what you actually saw). Reference only: {n} to go to the source’s 1,200 a minute (p.154 ⑲)', visGateOk:'The count is the number of circles up to the last circle you tapped (the app does not check what you actually saw). Reference only: at or above the source’s 1,200 a minute (p.154 ⑲)',
   countH:'Count per circle', countHint:'Source: watch each circle while counting "one, two, three" — or "one to five", "one to seven".',
   vpos_top:'Top row of the page', vpos_mid:'Middle row of the page', vpos_bot:'Bottom row of the page', vpos_topS:'Top row of the spread', vpos_midS:'Middle row of the spread', vpos_botS:'Bottom row of the spread',
   turnH:'Page turning', turnHand:'Turn by hand', turnAuto:'Automatic',
@@ -1115,16 +1120,16 @@ const DYN = {
   calNone:'아직 안 함', calDist:'거리 {d}cm', calPart:', 이 화면에서는 책 시야각의 {p}%', calFull:', 책과 같은 시야각',
   calRedo:'다시 보정', calDo:'화면 보정하기',
   prevLine:'기본단계 한 줄은 <b>{a}cm</b>, 제1단계 한 줄은 <b>{b}cm</b>로 그려집니다.', prevFit:' 이 화면에는 각각 <b>{pa}%</b>, <b>{pb}%</b>가 들어갑니다.', prevPosture:' 자세 확인 {c}/4',
-  angleNone:'화면 보정 전이라 화면 폭에 맞춰 표시합니다. 책과 같은 크기로 보려면 Dashboard에서 화면 보정을 하세요.',
+  angleNone:'화면 보정 전이라 화면 폭에 맞춰 표시합니다. 책과 같은 크기로 보려면 홈에서 화면 보정을 하세요.',
   angleFull:'책을 30cm에서 볼 때와 같은 시야각 (화면 거리 {d}cm 기준)',
   anglePart:'화면이 작아 책 시야각의 {p}%로 표시 중입니다. 더 큰 화면을 쓰거나, 화면에 더 가까이 앉고 다시 보정하세요.',
   rowPlan:'도입 {i}, 훈련 {t}', rowPlanM:'1:00 + 이해도 문항', est:'예상 {n}분',
   stDone:'완료', stNext:'다음', stTodo:'시작 전',
-  startBtn:'Training Start', contBtn:'이어서 하기', againBtn:'처음부터 다시',
+  startBtn:'훈련 시작', contBtn:'이어서 하기', againBtn:'처음부터 다시',
   cdNext:'다음 회차', cdNextMsg:'자세를 다시 바로잡으세요. {r}회차 훈련을 시작합니다.',
   bAcc:'도입 정확도 {a}%', bTime:'훈련 {t}', newBest:' (새 기록)', prevRec:'도입 정확도 {a}, 훈련 {t}, 빠르기 {p}×', first:'첫 기록입니다',
   uMin:'분', uDay:'일', uDay1:'일',
-  keys:'훈련 중 Space: 일시정지, ←/→: 빠르기 조절', keysM:'읽는 중 ←/→: 쪽 넘기기',
+  keys:'훈련 중 스페이스바: 일시정지, ←/→: 빠르기 조절', keysM:'읽는 중 ←/→: 쪽 넘기기',
   measTime:'측정 시간', measMode:'읽는 방식', modeNormal:'평소 속도', modeMax:'최대 속도',
   modeHintNormal:'원전의 "독서능력 일반속도" (p.27)', modeHintMax:'원전의 "독서능력 최대속도" (p.27)',
   markMsg:'시간이 끝났습니다. <b>마지막으로 읽은 단어</b>를 누르세요. 쪽을 넘겨 찾을 수 있습니다.',
@@ -1388,7 +1393,7 @@ const CPM_STEPS = [30, 45, 60, 90, 120, 150, 180, 240, 300, 400, 500, 600, 800, 
    presets:[pr('book', 0, 60, '1분', '1 min', '원전 시각능력 측정: 1분 (p.115 ④)', 'Source visual-ability check: 1 minute (p.115 ④)')], def:'book',
    bookTrain:{min:60, label:{ko:'1분', en:'1 min'}, ref:'p.115'}, rounds:[1], roundsHint:{ko:'측정은 한 번', en:'One check'},
    phTrain:{ko:'<b>측정</b> 원과 점선을 멈추지 않고 읽어 나가기', en:'<b>Check</b> Read circles and dotted lines without stopping'},
-   passL:{ko:'1분에 본 원', en:'Circles in one minute'} })
+   passL:{ko:'고른 원까지 센 원 개수', en:'Circles up to the one you tapped'} })
  });
 })();
 const S3_IDS = ['D-I-1','D-I-2','D-II-1','D-II-2','D-III','D-IV','D-CHK'];
@@ -1534,6 +1539,7 @@ const LEVELS = [
     seq:[ ['s2',30,120], ['basic',30,m(15)], ['s1',30,30], ['s2',30,120], ['s3',30,120], ['rd',30,m(10)], ['basic',30,m(10)], ['s2',30,60], ['s3',30,60], ['rd',30,m(10)] ] }
 ];
 let CU_TODAY = 1;
+const dayRange = (a, b) => lang === 'ko' ? (a === b ? a + '일차' : a + '–' + b + '일차') : (a === b ? 'DAY ' + a : 'DAY ' + a + '–' + b);
 const fmtDur = s => {
   const mm = Math.floor(s / 60), ss = Math.round(s % 60);
   if (lang === 'ko') return mm && ss ? mm + '분 ' + ss + '초' : mm ? mm + '분' : ss + '초';
@@ -1664,14 +1670,16 @@ function renderTest(){
 function openTest(){ renderTest(); show('test'); }
 
 function renderNav(){
-  const items = [['Dashboard','dash'],['Training','train'],['Test','test'],['Progress','prog'],['Curriculum','curr']];
+  // 탭 이름: 한국어 모드는 한국어, 영어 모드는 영어 (2026-12-16). data-tab은 언어와 무관한 고정 이름 (테스트용)
+  const items = [[{ko:'홈',en:'Dashboard'},'dash','Dashboard'],[{ko:'훈련',en:'Training'},'train','Training'],[{ko:'측정',en:'Test'},'test','Test'],[{ko:'기록',en:'Progress'},'prog','Progress'],[{ko:'커리큘럼',en:'Curriculum'},'curr','Curriculum']];
   const on = document.querySelector('.screen.on')?.id;
   document.querySelectorAll('.nav, #tabbar').forEach(nav => {
     nav.innerHTML = '';
-    items.forEach(([label, target]) => {
+    items.forEach(([lab, target, key]) => {
+      const label = L(lab);
       let el;
       if (target){
-        el = document.createElement('button'); el.type = 'button'; el.textContent = label;
+        el = document.createElement('button'); el.type = 'button'; el.textContent = label; el.dataset.tab = key;
         if (target === on){ el.className = 'cur'; el.setAttribute('aria-current', 'page'); }
         el.addEventListener('click', () => { if (target === 'dash'){ curBrief = null; renderDash(); show('dash'); } else if (target === 'prog') openProgress(); else if (target === 'train') openTraining(); else if (target === 'test') openTest(); else openCurriculum(); });
       } else {
@@ -1696,14 +1704,14 @@ function renderCurriculum(){
   const pos = (() => { let acc = 0; for (const x of segs){ if (x.l === cur) return (acc + (CU_TODAY - x.l.days[0] + 0.5)) / total * 100; acc += x.n; } return 0; })();
   $('#cuTl').innerHTML =
     '<div class="tl-track">' + segs.map(x => '<div class="tl-seg' + (x.l === cur ? ' cur' : '') + '" style="flex:' + x.n + '" title="' + esc(L(x.l.name)) + '">' + x.l.id + '</div>').join('') +
-    '<div class="tl-today' + (pos < 15 ? ' l' : pos > 85 ? ' r' : '') + '" style="left:' + pos + '%">' + (ko ? '오늘 DAY ' : 'Today DAY ') + CU_TODAY + '</div></div>' +
+    '<div class="tl-today' + (pos < 15 ? ' l' : pos > 85 ? ' r' : '') + '" style="left:' + pos + '%">' + (ko ? '오늘 ' + CU_TODAY + '일차' : 'Today DAY ' + CU_TODAY) + '</div></div>' +
     '<div class="tl-days">' + segs.map(x => '<span style="flex:' + x.n + '">' + (x.l.days[0] === x.l.days[1] ? x.l.days[0] : x.l.days[0] + '–' + x.l.days[1]) + '</span>').join('') + '</div>';
 
   // overview table
   const th = ko ? ['단계','기간','하는 훈련','하루 시간','참고 목표'] : ['Level','Days','Trainings','Daily time','Reference goal'];
   $('#cuOv').innerHTML = '<caption>' + (ko ? '한눈에 보기' : 'At a glance') + '</caption><thead><tr>' + th.map(x => '<th scope="col">' + x + '</th>').join('') + '</tr></thead><tbody>' +
     LEVELS.map(l => {
-      const d = l.days[0] === l.days[1] ? 'DAY ' + l.days[0] : 'DAY ' + l.days[0] + '–' + l.days[1];
+      const d = dayRange(l.days[0], l.days[1]);
       const nDays = l.days[1] - l.days[0] + 1;
       return '<tr class="' + (l === cur ? 'cur' : '') + '">' +
         '<td class="lv">' + l.id + ' ' + esc(L(l.name)) + '<small>' + esc(L(l.proc)) + '</small></td>' +
@@ -1718,7 +1726,7 @@ function renderCurriculum(){
   const box = $('#cuLevels'); box.innerHTML = '';
   LEVELS.forEach(l => {
     const det = document.createElement('details'); det.className = 'lvd'; if (l === cur) det.open = true;
-    const d = l.days[0] === l.days[1] ? 'DAY ' + l.days[0] : 'DAY ' + l.days[0] + '–' + l.days[1];
+    const d = dayRange(l.days[0], l.days[1]);
     let body = '<p class="purpose">' + esc(L(l.purpose)) + '</p><p class="meta">' + esc(L(l.proc)) + ' ' + tagHtml('src', l.src) + '</p>';
     const hd = ko ? ['훈련','도입','훈련','정리 시간'] : ['Training','Intro','Training','Wrap-up'];
     if (l.items){
@@ -1730,7 +1738,7 @@ function renderCurriculum(){
         '</tbody><tfoot><tr><td colspan="4">' + (ko ? '1회 순환 ' : 'One cycle ') + fmtMin(l.mins[0]).replace(/분$| min$/, '') + (ko ? '~' : '–') + fmtMin(l.mins[1]) + ' ' + tagHtml('src', l.minsRef) + (ko ? ' + 1분 측정 약 3분 ' : ' + 1-min check about 3 min ') + tagHtml('design') + '</td></tr></tfoot></table>';
       body += '<p class="meta" style="margin-top:10px">' + esc(T('wrapNote')) + ' ' + tagHtml('src', l.minsRef) + tagHtml('design') + '</p>';
       if (l.unlock){
-        body += '<ul class="unlock">' + l.unlock.map(([a, b2, tr]) => '<li class="' + (CU_TODAY >= a && CU_TODAY <= b2 ? 'now' : '') + '"><b>DAY ' + a + '–' + b2 + '</b><span>' + tr.map(k => esc(L(TR[k]))).join(' → ') + '</span></li>').join('') + '</ul>' +
+        body += '<ul class="unlock">' + l.unlock.map(([a, b2, tr]) => '<li class="' + (CU_TODAY >= a && CU_TODAY <= b2 ? 'now' : '') + '"><b>' + dayRange(a, b2) + '</b><span>' + tr.map(k => esc(L(TR[k]))).join(' → ') + '</span></li>').join('') + '</ul>' +
           '<p class="meta" style="margin-top:10px">' + (ko ? '초기 과정 안에서 훈련을 여는 순서입니다. 원전은 차례대로 가르치라고만 하고 날짜는 정하지 않아, 날짜 배분은 ' : 'Order in which trainings open during the initial stage. The source only says to teach them in order without dates, so the day split is ') + tagHtml('est') + '</p>';
       }
     } else if (l.seq){
@@ -1745,8 +1753,8 @@ function renderCurriculum(){
   $('#cuNote').innerHTML = (ko
     ? '참고 목표는 진행 조건이 아닙니다. 다음 단계는 그날 훈련을 마치면 날짜에 따라 열립니다 ' + tagHtml('design') + '. '
     : 'Reference goals are not requirements. The next level opens by date once you finish each day ' + tagHtml('design') + '. ') + (ko
-    ? '표시: ' + tagHtml('src', 'p.N') + ' 책에서 확인한 값, ' + tagHtml('est') + ' 책에 없어 정한 값(베타에서 검증), ' + tagHtml('design') + ' 웹 서비스용으로 추가한 것. 시간이 범위로 나온 훈련은 단계 첫날 짧은 쪽에서 시작해 마지막 날 긴 쪽에 이르도록 하루씩 늘립니다. 이 프로토타입에서는 DAY 1만 직접 해 볼 수 있습니다.'
-    : 'Labels: ' + tagHtml('src', 'p.N') + ' value confirmed in the book, ' + tagHtml('est') + ' not in the book, so set by us (to verify in beta), ' + tagHtml('design') + ' added for the web service. When the book gives a time range, each level starts at the short end and grows daily to the long end. In this prototype only DAY 1 is playable.');
+    ? '표시: ' + tagHtml('src', 'p.N') + ' 책에서 확인한 값, ' + tagHtml('est') + ' 책에 없어 정한 값(베타에서 검증), ' + tagHtml('design') + ' 웹 서비스용으로 추가한 것. 시간이 범위로 나온 훈련은 단계 첫날 짧은 쪽에서 시작해 마지막 날 긴 쪽에 이르도록 하루씩 늘립니다.'
+    : 'Labels: ' + tagHtml('src', 'p.N') + ' value confirmed in the book, ' + tagHtml('est') + ' not in the book, so set by us (to verify in beta), ' + tagHtml('design') + ' added for the web service. When the book gives a time range, each level starts at the short end and grows daily to the long end.');
 }
 function openCurriculum(){ renderCurriculum(); show('curr'); renderNav(); }
 function goDash(){ curBrief = null; renderDash(); show('dash'); }
@@ -1825,7 +1833,7 @@ function renderPrefs(){
     const lb = document.createElement('button');
     lb.className = 'pref'; lb.dataset.pref = 'lang';
     lb.textContent = lang === 'ko' ? 'EN' : '한국어';
-    lb.setAttribute('aria-label', lang === 'ko' ? 'Switch to English' : '한국어로 보기');
+    lb.setAttribute('aria-label', lang === 'ko' ? '영어로 보기' : 'Switch to Korean');
     lb.setAttribute('lang', lang === 'ko' ? 'en' : 'ko');
     box.append(tb, lb);
   });
@@ -2037,11 +2045,11 @@ function dayPlan(d){
 const planItem = id => PLAN && PLAN.items.find(i => i.id === id && !i.soon && i.train);
 const planPreset = it => it.part === 'all4' ? { k: 'plan', intro: it.intro, train: it.train,
   label: { ko: '오늘 계획 4곳 + 1 × ' + fmt(it.train), en: 'Today 4 + 1 × ' + fmt(it.train) },
-  hint: { ko: '48일 과정 Day ' + PLAN.d + ' 계획. 원전 ' + it.src + '대로 4곳을 모두 훈련한 뒤 가장 어려웠던 곳(도입 정확도가 가장 낮은 곳)을 한 번 더 합니다(같으면 앞 번호). 모형마다 도입 30초, 훈련 1분 (원전 ' + it.src + ' 표).',
+  hint: { ko: '48일 과정 ' + PLAN.d + '일차 계획. 원전 ' + it.src + '대로 4곳을 모두 훈련한 뒤 가장 어려웠던 곳(도입 정확도가 가장 낮은 곳)을 한 번 더 합니다(같으면 앞 번호). 모형마다 도입 30초, 훈련 1분 (원전 ' + it.src + ' 표).',
           en: 'Day ' + PLAN.d + ' of the 48-day course. As the source says (' + it.src + '), train all four places, then once more on the hardest one (lowest intro accuracy; on a tie, the lower number). Each frame: 30 s intro, 1 min training (source table, ' + it.src + ').' } }
   : ({ k: 'plan', intro: it.intro, train: it.train,
   label: { ko: '오늘 계획 ' + fmt(it.train), en: 'Today ' + fmt(it.train) },
-  hint: { ko: '48일 과정 Day ' + PLAN.d + ' 계획. ' + L(PLAN.lv.proc) + ' 시간전략(' + it.src + ')의 범위 안에서, 날이 갈수록 조금씩 늘어나도록 배정했습니다.',
+  hint: { ko: '48일 과정 ' + PLAN.d + '일차 계획. ' + L(PLAN.lv.proc) + ' 시간전략(' + it.src + ')의 범위 안에서, 날이 갈수록 조금씩 늘어나도록 배정했습니다.',
           en: 'Day ' + PLAN.d + ' of the 48-day course, set within the ' + L(PLAN.lv.proc) + ' time plan (' + it.src + ') and growing a little each day.' } });
 const presetsOf = id => { const it = planItem(id); return it ? [planPreset(it), ...DRILLS[id].presets] : DRILLS[id].presets; };
 const presetSel = id => planItem(id) ? (planSel[id] || 'plan') : cfg[id].preset;
@@ -2109,8 +2117,8 @@ function estMin(){
 function renderDash(){
   syncDay(); const pr = markDayIfDone();
   const dn = doneToday(), nx = nextBlock(), lv = PLAN.lv;
-  $('#dayNum').innerHTML = 'DAY ' + PLAN.d + '<span class="of">/ 48</span>';
-  $('#lvlNum').textContent = 'LEVEL ' + levelNo(lv);
+  $('#dayNum').innerHTML = (lang === 'ko' ? PLAN.d + '일차' : 'DAY ' + PLAN.d) + '<span class="of">/ 48</span>';
+  $('#lvlNum').textContent = T('lvlW') + ' ' + levelNo(lv);
   $('#lvlName').textContent = L(lv.name) + ', ' + L(lv.proc);
   const ul = $('#todayRows'); ul.innerHTML = '';
   PLAN.items.forEach(it => {
@@ -2175,12 +2183,14 @@ function segButtons(box, items, cur, onPick){
     box.append(b);
   });
 }
+const tagText = tag => lang === 'ko' ? String(tag).replace(/^TRAINING/, '훈련').replace(/^CHECK/, '측정') : tag;
 function openBrief(id){
   if (pendingBlock){ id = pendingBlock; pendingBlock = null; }
   curBrief = id;
   const isM = id === 'measure', D = isM ? MEASURE : DRILLS[id];
-  $('#bBrand').textContent = D.tag;
+  $('#bBrand').textContent = tagText(D.tag);
   $('#bTitle').textContent = L(D.title);
+  { const k = document.querySelector('#brief .kicker'); if (k && PLAN) k.textContent = T('lvlW') + ' ' + levelNo(PLAN.lv) + ' ' + L(PLAN.lv.proc); }   // 지금 단계 (전에는 늘 레벨 1로 고정)
   $('#bLead').textContent = L(D.lead);
   $('#bSteps').innerHTML = D.steps.map(s => '<li' + (s.must ? ' class="must"' : '') + '><span>' + esc(fx(L(s), D)) + (s.tag ? ' ' + tagHtml(s.tag, s.ref) : '') + '</span></li>').join('') +
     (D.quote ? '<li class="quote"><span>' + esc(L(D.quote)) + ' ' + tagHtml('src', D.quote.ref) + '</span></li>' : '');
@@ -2482,7 +2492,9 @@ function startSession(id, onlyPart){
         parts: D.parts ? (onlyPart ? [onlyPart] : (planItem(id) && presetSel(id) === 'plan' && planItem(id).part) ? (planItem(id).part === 'all4' ? [1, 2, 3, 4] : [Number(planItem(id).part)]) : cfg[id].part === 'all' ? [1, 2, 3, 4] : [Number(cfg[id].part)]) : null, extraPart: false, partI: 0, partStat: [], h0: 0, s0: 0,
         passes: 0, hits: 0, samples: 0, win: { tap: false, near: 0, n: 0 },
         trainedMs: 0, paceMs: 0, paused: false, aborted: false, ptr: null };
-  $('#pTag').textContent = D.tag; $('#pName').textContent = L(D.name); $('#pLv').textContent = 'LEVEL ' + levelNo(PLAN.lv);
+  $('#pTag').textContent = tagText(D.tag);
+  $('#hAccBox').classList.toggle('na', !!D.free); $('#hPaceBox').classList.toggle('na', !!D.free);   // 시각능력 측정: 재지 않는 칸은 숨김
+  $('#pName').textContent = L(D.name); $('#pLv').textContent = T('lvlW') + ' ' + levelNo(PLAN.lv);
   document.querySelector('.stagewrap').dataset.vpos = D.vpos || '';
   show('player');
   buildStage(D);
@@ -2685,12 +2697,13 @@ $('#toResult').addEventListener('click', () => {
   const bestTime = Math.max(0, ...recs.map(r => r.trainSec || 0));
   all.push(rec); store.set(K_TRAIN, all);
 
-  $('#rHead').textContent = S.aborted ? 'TRAINING STOPPED' : 'TRAINING COMPLETE';
-  $('#rTag').textContent = L(S.D.name) + ', LEVEL ' + levelNo(PLAN.lv);
+  $('#rHead').textContent = T(S.aborted ? 'rStop' : 'rDone');
+  $('#rTag').textContent = L(S.D.name) + ', ' + T('lvlW') + ' ' + levelNo(PLAN.lv);
   $('#rTime').textContent = fmtFloor(trainSec);
   $('#rRounds').textContent = S.roundsDone + '/' + S.roundsTotal;
-  $('#rAcc').innerHTML = acc === null ? '—' : acc + '<small>%</small>';
-  $('#rPace').innerHTML = S.D.free ? '—' : S.D.kind === 'reader' ? nf(Math.round(avgPace)) + '<small>' + (lang === 'ko' ? '자/분' : ' ch/min') + '</small>' : S.D.cpmSteps ? nf(Math.round(avgPace)) + '<small>' + (lang === 'ko' ? '/분' : '/min') + '</small>' : (Math.round(avgPace * 100) / 100).toFixed(2).replace(/0$/, '') + '<small>×</small>';
+  // 시각능력 측정은 도입 단계·박자가 없어 정확도·빠르기를 재지 않는다 → '측정 대상 아님' (2026-12-16, 설계)
+  $('#rAcc').innerHTML = S.D.free ? '<span class="na-txt">' + esc(T('notMeasured')) + '</span>' : acc === null ? '—' : acc + '<small>%</small>';
+  $('#rPace').innerHTML = S.D.free ? '<span class="na-txt">' + esc(T('notMeasured')) + '</span>' : S.D.kind === 'reader' ? nf(Math.round(avgPace)) + '<small>' + (lang === 'ko' ? '자/분' : ' ch/min') + '</small>' : S.D.cpmSteps ? nf(Math.round(avgPace)) + '<small>' + (lang === 'ko' ? '/분' : '/min') + '</small>' : (Math.round(avgPace * 100) / 100).toFixed(2).replace(/0$/, '') + '<small>×</small>';
   $('#rPassL').textContent = L(S.D.passL);
   $('#rPasses').textContent = nf(S.passes);
   { const ko = lang === 'ko';
@@ -2706,7 +2719,7 @@ $('#toResult').addEventListener('click', () => {
   { const ko = lang === 'ko', b = rec.blinks;
     const cnt = { '0': ko ? '깜박이지 않음' : 'None', '1-2': ko ? '1~2번' : '1–2 times', '3-5': ko ? '3~5번' : '3–5 times', '6+': ko ? '6번 이상' : '6+ times', '?': ko ? '모름' : 'Not sure' };
     const fst = { early: ko ? '처음 1분 안' : 'first minute', mid: ko ? '중간쯤' : 'around the middle', late: ko ? '끝날 무렵' : 'near the end' };
-    $('#rBlink').textContent = !b ? '—' : cnt[b.count] + (b.first ? (ko ? ', 처음 깜박임: ' : ', first blink: ') + fst[b.first] : ''); }
+    $('#rBlink').textContent = !b ? T('blinkNone') : cnt[b.count] + (b.first ? (ko ? ', 처음 깜박임: ' : ', first blink: ') + fst[b.first] : ''); }
   const parts = [];
   if (acc !== null && acc > bestAcc) parts.push(T('bAcc', { a: acc }) + T('newBest'));
   else if (bestAcc >= 0) parts.push(T('bAcc', { a: bestAcc }));
@@ -2716,7 +2729,7 @@ $('#toResult').addEventListener('click', () => {
   if (S.D.free) $('#rBest').textContent = S.passes >= 1200 ? T('visGateOk', { n: nf(S.passes) }) : T('visGate', { n: nf(1200 - S.passes) });
   $('#rPrev').textContent = prev ? T('prevRec', { a: (prev.accuracy ?? '—') + (prev.accuracy != null ? '%' : ''), t: fmtFloor(prev.trainSec), p: prev.pace }) : T('first');
   const nxt = nextAfter(S.D);
-  $('#nextBtn').textContent = nxt ? 'NEXT  ·  ' + (nxt === 'measure' ? L(MEASURE.name) : L(DRILLS[nxt].name)) : T('dayFinish');
+  $('#nextBtn').textContent = nxt ? T('nextPre') + (nxt === 'measure' ? L(MEASURE.name) : L(DRILLS[nxt].name)) : T('dayFinish');
   show('result');
 });
 $('#retryBtn').addEventListener('click', () => S.D.kind === 'reader' ? startRM(S.D.id) : startSession(S.D.id));
@@ -2926,7 +2939,7 @@ function startRM(id){
         pace: 1, passes: 0, hits: 0, samples: 0, trainedMs: 0, paceMs: 0, paused: false, aborted: false, turnMs: [], turnMode: cfg[id].turn, parts: null, win: { n: 0 } };
   RMS = { P: rmPassage(), phase: 'count', spread: 0, spreads: 1, step: 1, segs: [], seg: 0, segT: 0, timeLeft: p.intro, waitTurn: false, ptr: null,
           cpm: cfg[id].cpm || RM_STEPS[2] };
-  $('#rmTag').textContent = D.tag; $('#rmName').textContent = L(D.name); $('#rmLv').textContent = 'LEVEL ' + levelNo(PLAN.lv);
+  $('#rmTag').textContent = tagText(D.tag); $('#rmName').textContent = L(D.name); $('#rmLv').textContent = T('lvlW') + ' ' + levelNo(PLAN.lv);
   rmBuildText(RMS.P);
   show('rm'); enterImmersive();
   $('#rmPause').classList.remove('on'); $('#rmPhase').innerHTML = '';

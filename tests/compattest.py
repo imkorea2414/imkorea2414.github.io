@@ -10,7 +10,7 @@ PROFILES = [  # 이름, 너비, 높이, 터치 기기, 배율
     ('ipad-slideover', 320, 980, True, 2), ('ipad-split-half', 590, 820, True, 2),
     ('macbook', 1440, 900, False, 2), ('macbook-small', 1280, 720, False, 2),
 ]
-NAV = "l => [...document.querySelectorAll('#tabbar button, .nav button')].find(b => b.offsetParent && b.textContent == l).click()"
+NAV = "l => [...document.querySelectorAll('#tabbar button, .nav button')].find(b => b.offsetParent && (b.dataset.tab || b.textContent) == l).click()"
 over = "w => Math.max(document.documentElement.scrollWidth, innerWidth) - w"
 errs = []
 with sync_playwright() as p:

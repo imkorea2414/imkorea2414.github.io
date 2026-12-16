@@ -60,7 +60,7 @@ LOAD_ALL = """async () => {
            failed: all.filter(f => f.status === 'error').map(f => f.family + ' ' + f.weight + ' ' + f.unicodeRange.slice(0, 24)) };
 }"""
 SCREENS = ['Training', 'Test', 'Progress', 'Curriculum', 'Dashboard']
-NAV = "l => { const b = [...document.querySelectorAll('#tabbar button, .nav button')].find(b => b.offsetParent && b.textContent == l); if (b) b.click(); return !!b; }"
+NAV = "l => { const b = [...document.querySelectorAll('#tabbar button, .nav button')].find(b => b.offsetParent && (b.dataset.tab || b.textContent) == l); if (b) b.click(); return !!b; }"
 
 def visit_screens(pg, tag):
     """여러 화면을 실제로 열어 그 화면의 글꼴이 오류 없이 그려지는지."""

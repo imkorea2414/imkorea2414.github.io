@@ -101,7 +101,7 @@ with sync_playwright() as p:
     check(rec['aborted'] is True, 'quit record not aborted')
     check([s['part'] for s in rec['partStat'] if s] == [1, 2, 3], f'quit partStat {rec["partStat"]}')
     check(pg.evaluate("__t.doneToday()['C-III']") is False, 'aborted C-III counted as done')
-    check('TRAINING STOPPED' in pg.inner_text('#rHead'), 'result head not STOPPED')
+    check('훈련 중단' in pg.inner_text('#rHead'), 'result head not stopped (훈련 중단)')
     check(not pe, f'quit page errors {pe}'); ctx.close()
 
     # D-III가 나오는 날 찾기 → 끝까지 → 그곳만 다시는 D-III
@@ -142,7 +142,7 @@ with sync_playwright() as p:
                    'sr-proto-cfg-v1': {'C-III': {'preset': 'plan', 'rounds': 1, 'part': '2'}}}}
     f = pathlib.Path(tempfile.mkdtemp()) / 'bk.json'; f.write_text(json.dumps(bk))
     ctx, pg, pe = ctx_page(b, 1)
-    pg.evaluate("document.querySelectorAll('#tabbar button, .nav button').forEach(b => { if (b.offsetParent && b.textContent == 'Progress') b.click(); })")
+    pg.evaluate("document.querySelectorAll('#tabbar button, .nav button').forEach(b => { if (b.offsetParent && (b.dataset.tab || b.textContent) == 'Progress') b.click(); })")
     pg.on('dialog', lambda d: d.accept())
     with pg.expect_navigation(timeout=15000):   # 가져오면 앱이 다시 열린다
         pg.set_input_files('#bkFile', str(f))
@@ -150,7 +150,7 @@ with sync_playwright() as p:
     n = pg.evaluate("JSON.parse(localStorage.getItem('sr-proto-v1') || '[]').length")
     check(n == 3, f'imported records {n}')
     for s in ['Progress', 'Training', 'Dashboard']:
-        pg.evaluate("l => [...document.querySelectorAll('#tabbar button, .nav button')].find(b => b.offsetParent && b.textContent == l).click()", s); pg.wait_for_timeout(150)
+        pg.evaluate("l => [...document.querySelectorAll('#tabbar button, .nav button')].find(b => b.offsetParent && (b.dataset.tab || b.textContent) == l).click()", s); pg.wait_for_timeout(150)
     rows = pg.inner_text('#todayRows')
     check('C-III' in rows and '4곳 + 가장 어려웠던 곳 1회' in rows, f'after import, plan is not 4 + 1: {rows[:200]}')
     open_row(pg, 'C-III')

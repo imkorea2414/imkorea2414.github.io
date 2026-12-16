@@ -17,7 +17,7 @@ def check(c, m):
     if not c: errs.append(m)
 def snap(pg): return pg.evaluate("k => Object.fromEntries(k.map(x => [x, localStorage.getItem(x)]))", KEYS)
 def to_prog(pg):
-    pg.evaluate("[...document.querySelectorAll('#tabbar button, .nav button')].find(b => b.offsetParent && b.textContent == 'Progress').click()"); pg.wait_for_timeout(100)
+    pg.evaluate("[...document.querySelectorAll('#tabbar button, .nav button')].find(b => b.offsetParent && (b.dataset.tab || b.textContent) == 'Progress').click()"); pg.wait_for_timeout(100)
 with sync_playwright() as p:
     b = getattr(p, os.environ.get('BROWSER', 'chromium')).launch()
     for loc, vp in [('ko-KR', (390, 844)), ('en-US', (1366, 900))]:

@@ -15,7 +15,7 @@ PROFILES = [  # 이름, 너비, 높이, 터치
     ('macbook', 1440, 900, False),
 ]
 COMBOS = [('ko-KR', 'light'), ('en-US', 'dark')]
-NAV = "l => [...document.querySelectorAll('#tabbar button, .nav button')].find(b => b.offsetParent && b.textContent == l).click()"
+NAV = "l => [...document.querySelectorAll('#tabbar button, .nav button')].find(b => b.offsetParent && (b.dataset.tab || b.textContent) == l).click()"
 AUDIT = r"""() => {
   const scr = document.querySelector('.screen.on');
   const roots = [scr, ...document.querySelectorAll('.top, #tabbar, .nav')].filter(Boolean);

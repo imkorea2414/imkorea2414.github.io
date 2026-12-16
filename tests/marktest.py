@@ -24,7 +24,7 @@ def home(pg):
         if pg.is_visible(sel): tap_center(pg, f"document.querySelector('{sel}')"); tick(pg)
 def test_item(pg, name):
     home(pg)
-    tap_center(pg, "[...document.querySelectorAll('#tabbar button')].find(b => b.textContent == 'Test')"); tick(pg)
+    tap_center(pg, "[...document.querySelectorAll('#tabbar button')].find(b => (b.dataset.tab || b.textContent) == 'Test')"); tick(pg)
     tap_center(pg, "[...document.querySelectorAll('#teList li button')].find(b => b.textContent.includes(" + json.dumps(name) + "))"); tick(pg)
     if pg.is_visible('#briefGo'): tap_center(pg, "document.querySelector('#briefGo')"); tick(pg)
 

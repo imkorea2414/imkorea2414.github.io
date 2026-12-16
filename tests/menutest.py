@@ -2,7 +2,7 @@
 import os
 from playwright.sync_api import sync_playwright
 URL = 'file://' + __import__('pathlib').Path(__file__).resolve().parent.parent.joinpath('index.html').as_posix()
-NAV = "l => [...document.querySelectorAll('#tabbar button, .nav button')].find(b => b.offsetParent && b.textContent == l).click()"
+NAV = "l => [...document.querySelectorAll('#tabbar button, .nav button')].find(b => b.offsetParent && (b.dataset.tab || b.textContent) == l).click()"
 errs = []
 def check(c, m):
     if not c: errs.append(m)
@@ -39,7 +39,7 @@ with sync_playwright() as p:
         check(on in ('brief', 'mread'), f'measure opened {on}')
         # 탭에서 현재 화면 표시
         pg.go_back(); pg.wait_for_timeout(150); pg.evaluate(NAV, 'Training'); pg.wait_for_timeout(100)
-        cur = pg.eval_on_selector_all('[aria-current=page]', 'l => l.filter(x => x.offsetParent).map(x => x.textContent)')
+        cur = pg.eval_on_selector_all('[aria-current=page]', 'l => l.filter(x => x.offsetParent).map(x => x.dataset.tab || x.textContent)')
         check('Training' in cur, f'aria-current {cur}')
         check(not pe, f'page errors {pe}'); pg.close()
 print('ERR', errs)
