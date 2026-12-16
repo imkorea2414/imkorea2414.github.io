@@ -9,6 +9,12 @@ ROOT = pathlib.Path(__file__).resolve().parent.parent
 OUT = ROOT / 'docs/store'
 OUT.mkdir(parents=True, exist_ok=True)
 URL = (ROOT / 'index.html').as_uri()
+# B판 (2026-11-19 사용자 결정): 스토어 이미지에 책 제목·저자·출판사가 보이면 멈춘다
+import re
+NO_TITLE = re.compile(r'과학적 ?속독법|실험독서|박화엽|독서개발사|Scientific Speed|Park Hwa|Hwa-?yeop')
+def no_title(pg, name):
+    hit = NO_TITLE.search(pg.evaluate('document.body.innerText'))
+    if hit: raise SystemExit(f'{name}: 책 제목·저자 표시가 보입니다 ({hit.group(0)})')
 
 # 예시 기록: Day 12까지 진행, 1분 측정 10회, 시각능력 측정 몇 회 (화면 설명용 가상 데이터)
 def seed():
@@ -28,7 +34,8 @@ def seed():
         if i % 1 == 0 and i < 10:
             sp = 820 + i * 55 + rnd.randint(-30, 30); comp = 67 if i % 2 else 100
             meas.append({'date': ds(k + 2 if k < 10 else k), 'ts': i * 1000 + 2, 'lang': 'ko', 'unit': 'chars', 'passage': 'ko-lighthouse', 'mode': 'normal',
-                         'elapsed': 60, 'count': sp, 'speed': sp, 'self9': 7, 'correct': 2 if i % 2 else 3, 'total': 3, 'comp': comp, 'rei': round(sp * comp / 100)})
+                         'elapsed': 60, 'count': sp, 'speed': sp, 'self9': 7, 'correct': 2 if i % 2 else 3, 'total': 3, 'comp': comp,
+                         'rei': round(sp * 7) / 10, 'reiV': 2})   # R.E.I. = 속도 × 9점 척도 × 0.1 (원전 p.32)
     done = {str(d): True for d in range(1, 12)}
     return {'sr-proto-v1': trains, 'sr-proto-meas-v1': meas, 'sr-proto-prog-v1': {'day': 12, 'done': done},
             'sr-proto-calib-v1': {'pxPerMm': 3.78, 'distance': 40, 'aDiam': 6, 'aGap': 11.8, 'bDiam': 7, 'bSpan': 251}}
@@ -59,13 +66,13 @@ def shots(b, prefix, w, h, dpr):
     n = 0
     def snap(name):
         nonlocal n; n += 1
-        pg.wait_for_timeout(150); pg.screenshot(path=str(OUT / f'{prefix}-{n}-{name}.png'))
+        pg.evaluate('document.fonts.ready.then(() => true)'); pg.wait_for_timeout(150); no_title(pg, f'{prefix}-{name}'); pg.screenshot(path=str(OUT / f'{prefix}-{n}-{name}.png'))
     snap('dashboard')
     if prefix == 'phone':
         # 휴대폰 세로에서는 훈련 틀이 작아 가로 화면(1920×1080)으로 따로 찍는다
         n += 1
-        c2, p2 = open_ctx(b, h, w, dpr); training(p2); p2.wait_for_timeout(150)
-        p2.screenshot(path=str(OUT / f'{prefix}-{n}-training-landscape.png')); c2.close()
+        c2, p2 = open_ctx(b, h, w, dpr); training(p2); p2.evaluate('document.fonts.ready.then(() => true)'); p2.wait_for_timeout(150)
+        no_title(p2, f'{prefix}-training'); p2.screenshot(path=str(OUT / f'{prefix}-{n}-training-landscape.png')); c2.close()
     else:
         training(pg); snap('training')
         pg.goto(URL); pg.wait_for_timeout(300)
@@ -80,7 +87,7 @@ def shots(b, prefix, w, h, dpr):
     ctx.close()
 
 FEATURE = """<!doctype html><html lang="ko"><head><meta charset="utf-8">
-<link href="https://fonts.googleapis.com/css2?family=IBM+Plex+Sans+KR:wght@500;600&display=swap" rel="stylesheet">
+<link href="FONTS_CSS" rel="stylesheet">
 <style>
 html,body{margin:0;width:1024px;height:500px;background:#F4F5F6;font-family:"IBM Plex Sans KR",sans-serif;color:#14171A;overflow:hidden}
 .w{position:absolute;inset:0;padding:72px 80px;display:flex;flex-direction:column;justify-content:space-between}
@@ -99,7 +106,8 @@ p{font-size:26px;color:#656B72;margin:18px 0 0}
 with sync_playwright() as p:
     b = p.chromium.launch()
     pg = b.new_page(viewport={'width': 1024, 'height': 500})
-    pg.set_content(FEATURE); pg.wait_for_timeout(800); pg.screenshot(path=str(OUT / 'feature-1024x500.png')); pg.close()
+    tmp = OUT / '_feature.html'; tmp.write_text(FEATURE.replace('FONTS_CSS', (ROOT / 'fonts/fonts.css').as_uri()), encoding='utf-8')   # 저장소 글꼴로 (외부 요청 없음)
+    pg.goto(tmp.as_uri()); pg.evaluate('document.fonts.ready.then(() => true)'); pg.wait_for_timeout(300); no_title(pg, 'feature'); pg.screenshot(path=str(OUT / 'feature-1024x500.png')); pg.close(); tmp.unlink()
     shots(b, 'phone', 360, 640, 3)        # 1080×1920
     shots(b, 'tablet7', 600, 960, 2)      # 1200×1920
     shots(b, 'tablet10', 1280, 800, 2)    # 2560×1600
