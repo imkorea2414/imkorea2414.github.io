@@ -48,11 +48,26 @@
       if (ageStart) tl += `<div class="rm-age" style="left:${x}%">${esc(ageStart + i)}</div>`;
       tl += `<div class="rm-year" style="left:${x}%;top:146px">${esc(sy + i)}</div>`;
     }
+    // 구간 이름: 칸이 좁으면 글자를 줄이고, 그래도 옆 이름과 겹치면 아랫줄로 내린다
+    // (타임라인 폭은 가장 좁을 때 약 730px로 어림)
+    const TLW = 730;
+    const textW = (t, fs) => [...String(t || "")].reduce((w, ch) => w + (/[가-힣]/.test(ch) ? fs * 0.98 : /[\s·.]/.test(ch) ? fs * 0.32 : fs * 0.6), 0);
+    const lastEnd = [-1e9, -1e9];
     segs.forEach((s) => {
       const a = idx(s.from), b = idx(s.to);
       if (a == null || b == null) return;
       if (a > 0 && (a + sm - 1) % 12) tl += `<div class="rm-tick" style="left:${pos(a)}%;top:70px;height:62px"></div>`;
-      tl += `<div class="rm-seg" style="left:${pos(a)}%;width:${pos(b + 1) - pos(a)}%">${esc(s.label)}</div>`;
+      const wPx = ((pos(b + 1) - pos(a)) / 100) * TLW;
+      let fs = 20;
+      const need = textW(s.label, fs);
+      if (need > wPx - 8) fs = Math.max(14, Math.floor((20 * (wPx - 8)) / need));
+      const tw = textW(s.label, fs), cx = ((pos(a) + pos(b + 1)) / 200) * TLW;
+      const L = cx - tw / 2, R = cx + tw / 2;
+      let row = 0;
+      if (L < lastEnd[0] + 8) row = L >= lastEnd[1] + 8 ? 1 : 0;
+      lastEnd[row] = Math.max(lastEnd[row], R);
+      const st = `${fs !== 20 ? `font-size:${fs}px;` : ""}${row ? "top:68px;" : ""}`;
+      tl += `<div class="rm-seg" style="left:${pos(a)}%;width:${pos(b + 1) - pos(a)}%;${st}">${esc(s.label)}</div>`;
     });
     tl = `<div class="rm-axis"></div>` + tl;
     const c = p.current && idx(p.current.from) != null ? p.current : null;
