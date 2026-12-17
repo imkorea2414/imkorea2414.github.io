@@ -43,6 +43,8 @@
       const x = pos(at);
       yearX.push(x);
       tl += `<div class="rm-tick" style="left:${x}%;top:36px;height:104px"></div>`;
+      // 12월 입소처럼 시작 지점이 다음 해 1월과 너무 가까우면 시작 지점의 연도·나이 글자는 빼서 겹치지 않게 한다
+      if (i === 0 && pos(12 - (sm - 1)) < 9 && ey > sy) continue;
       if (ageStart) tl += `<div class="rm-age" style="left:${x}%">${esc(ageStart + i)}</div>`;
       tl += `<div class="rm-year" style="left:${x}%;top:146px">${esc(sy + i)}</div>`;
     }
