@@ -80,6 +80,7 @@
     if (ok !== true || (!S.all && !S.me.community)) return accessView();
     root.innerHTML = `<div class="app"><aside class="side noprint">
         <button class="btn pri" id="new">+ 새 학생</button>
+        <button class="btn" id="rel" title="다른 화면·다른 선생님이 고친 내용을 다시 불러옵니다">↻ 새로고침</button>
         <button class="btn" id="slk">점수 입력 링크</button>
         <a class="btn" href="bulk.html" target="_blank" rel="noopener">점수 한꺼번에 입력</a>
         <a class="btn" href="classes.html" target="_blank" rel="noopener">분기 수업 배치</a>
@@ -91,6 +92,7 @@
       <main class="main"><div class="wrap" id="main"></div></main></div>`;
     document.getElementById("new").onclick = () => { S.cur = null; history.replaceState(null, "", location.pathname); formView(); renderList(); };
     document.getElementById("slk").onclick = () => scoreLinksView();
+    document.getElementById("rel").onclick = () => refresh();
     document.getElementById("q").oninput = (e) => { S.q = e.target.value; renderList(); };
     if (S.all) document.getElementById("cf").onchange = (e) => { S.cf = e.target.value; renderList(); };
     if (S.admin) { document.getElementById("mem").onclick = () => membersView(); countPending(); }
@@ -279,6 +281,14 @@
     document.getElementById("go").onclick = () => document.getElementById("new").click();
   }
 
+  // 새로고침: 학생 목록과 지금 보고 있는 학생을 다시 불러온다 (보던 화면 그대로)
+  async function refresh() {
+    const b = document.getElementById("rel"); if (b) { b.disabled = true; b.textContent = "불러오는 중…"; }
+    await loadList();
+    if (S.cur && S.cur.id) await open(S.cur.id);
+    if (b) { b.disabled = false; b.textContent = "↻ 새로고침"; }
+  }
+
   async function open(id) {
     const { data, error } = await sb.from("sr_students").select("*").eq("id", id).maybeSingle();
     if (error || !data) { homeView(); return; }
@@ -388,7 +398,7 @@
     const main = document.getElementById("main");
     const link = c.share_enabled && c.share_token ? shareUrl(c.share_token) : "";
     main.innerHTML = `<div class="noprint" style="margin-bottom:18px">
-      <div class="bar"><button class="btn pri" id="rm">로드맵 편집</button><button class="btn" id="ed">입력 자료 보기·수정</button><button class="btn" id="cp">요약 복사</button><button class="btn" id="pr">인쇄·PDF</button><button class="btn" id="prm">로드맵만 인쇄 (가로)</button>${(() => { const d = safeUrl(((c.input) || {}).drive); return `<a class="btn" href="${esc(d || DRIVE_ROOT)}" target="_blank" rel="noopener">${d ? "드라이브 자료 ↗" : "드라이브 (전체 폴더) ↗"}</a>`; })()}<span style="flex:1"></span><button class="btn warn" id="dl">삭제</button></div>
+      <div class="bar"><button class="btn pri" id="rm">로드맵 편집</button><button class="btn" id="ed">입력 자료 보기·수정</button><button class="btn" id="cp">요약 복사</button><button class="btn" id="pr">인쇄·PDF</button><button class="btn" id="prm">로드맵만 인쇄 (가로)</button>${(() => { const d = safeUrl(((c.input) || {}).drive); return `<a class="btn" href="${esc(d || DRIVE_ROOT)}" target="_blank" rel="noopener">${d ? "드라이브 자료 ↗" : "드라이브 (전체 폴더) ↗"}</a>`; })()}<button class="btn" id="rrel">↻ 새로고침</button><span style="flex:1"></span><button class="btn warn" id="dl">삭제</button></div>
       <div class="panel share"><b>학생·학부모 공유</b>
         ${link ? `<p class="note" style="margin:4px 0 8px">이 링크를 받은 사람은 로그인 없이 리포트를 볼 수 있습니다. '확인이 필요한 부분'은 보이지 않습니다.</p>
           <div class="bar"><input class="i" id="lk" readonly value="${esc(link)}"><button class="btn pri" id="lc">링크 복사</button><a class="btn" href="${esc(link)}" target="_blank" rel="noopener">미리보기</a></div>
@@ -411,6 +421,7 @@
     on("lm", () => setShare({ share_enabled: true, share_token: c.share_token || token() }, "공유 링크를 만들었습니다."));
     on("ln", () => setShare({ share_enabled: true, share_token: token() }, "새 링크로 바꿨습니다. 예전 링크는 더 이상 열리지 않습니다."));
     on("lo", () => setShare({ share_enabled: false }, "공유를 껐습니다. 링크가 더 이상 열리지 않습니다."));
+    on("rrel", () => refresh());
     on("dl", () => {
       const b = document.getElementById("dl");
       if (b.dataset.sure) {
