@@ -81,6 +81,8 @@
     root.innerHTML = `<div class="app"><aside class="side noprint">
         <button class="btn pri" id="new">+ 새 학생</button>
         <button class="btn" id="slk">점수 입력 링크</button>
+        <a class="btn" href="bulk.html" target="_blank" rel="noopener">점수 한꺼번에 입력</a>
+        <a class="btn" href="classes.html" target="_blank" rel="noopener">분기 수업 배치</a>
         ${S.admin ? `<button class="btn" id="mem">사용자 관리 <span class="dot ok" id="pend" hidden></span></button>` : ""}
         <input class="i" id="q" placeholder="이름 검색" value="${esc(S.q)}">
         ${S.all ? `<select class="i" id="cf"><option value="">모든 공동체</option>${(S.comms || []).map((c) => `<option ${c === S.cf ? "selected" : ""}>${esc(c)}</option>`).join("")}<option value="-" ${S.cf === "-" ? "selected" : ""}>공동체 미지정</option></select>` : ""}

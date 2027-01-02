@@ -1,0 +1,293 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>분기 수업 배치 | 리뉴젠</title>
+<meta name="robots" content="noindex">
+<meta name="referrer" content="no-referrer">
+<link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/pretendard@1.3.9/dist/web/static/pretendard.min.css">
+<style>
+  :root { --ink: #16201f; --mute: #66726f; --line: #dfe5e3; --pri: #1f5f5b; --bg: #f5f7f6; --err: #c0392b; --ok: #1e7a46; --warn: #b7791f; }
+  * { box-sizing: border-box; }
+  body { margin: 0; font-family: Pretendard, -apple-system, system-ui, sans-serif; color: var(--ink); background: var(--bg); }
+  main { max-width: 1180px; margin: 0 auto; padding: 22px 16px 80px; }
+  h1 { font-size: 24px; margin: 0 0 6px; }
+  h2 { font-size: 18px; margin: 0 0 8px; }
+  .note { color: var(--mute); font-size: 14px; line-height: 1.6; margin: 0 0 10px; }
+  .card { background: #fff; border: 1px solid var(--line); border-radius: 14px; padding: 14px 16px; margin-top: 14px; }
+  select, input { font: inherit; font-size: 14px; padding: 7px 8px; border: 1px solid var(--line); border-radius: 8px; background: #fff; color: var(--ink); }
+  .btn { font: inherit; font-size: 14px; font-weight: 600; padding: 9px 13px; border: 0; border-radius: 10px; background: #e8efee; color: var(--pri); cursor: pointer; text-decoration: none; white-space: nowrap; }
+  .btn.pri { background: var(--pri); color: #fff; }
+  .btn.sm { font-size: 13px; padding: 5px 9px; border-radius: 8px; }
+  .btn.warn { background: #fdecea; color: var(--err); }
+  .btn:disabled { opacity: .5; cursor: default; }
+  .bar { display: flex; flex-wrap: wrap; gap: 8px; align-items: center; }
+  .msg { margin-top: 12px; padding: 11px 13px; border-radius: 10px; font-size: 14px; line-height: 1.5; }
+  .msg.err { background: #fdecea; color: var(--err); }
+  .msg.ok { background: #e8f5ee; color: var(--ok); }
+  .tabs { display: flex; gap: 6px; margin-top: 16px; border-bottom: 1px solid var(--line); }
+  .tab { font: inherit; font-size: 15px; font-weight: 600; padding: 10px 14px; border: 0; background: none; color: var(--mute); cursor: pointer; border-bottom: 3px solid transparent; margin-bottom: -1px; }
+  .tab.on { color: var(--pri); border-bottom-color: var(--pri); }
+  table { border-collapse: collapse; width: 100%; font-size: 14px; }
+  th, td { border-bottom: 1px solid var(--line); padding: 7px 6px; text-align: left; vertical-align: top; }
+  th { font-size: 13px; color: var(--mute); font-weight: 600; }
+  td input.w { width: 100%; }
+  .tw { overflow-x: auto; }
+  .cnt { color: var(--mute); font-size: 13px; }
+  .chips { display: flex; flex-wrap: wrap; gap: 5px; align-items: center; }
+  .chip { display: inline-flex; align-items: center; gap: 5px; font-size: 13px; padding: 4px 6px 4px 9px; border-radius: 999px; background: #eef5f3; border: 1px solid #cfe1dc; }
+  .chip .t { color: var(--mute); font-size: 12px; }
+  .chip.bad { background: #fdecea; border-color: #f0b3ac; }
+  .chip button { border: 0; background: none; cursor: pointer; color: var(--mute); font-size: 14px; padding: 0 2px; }
+  .chip.need { background: #fff8e6; border-color: #f0d08a; }
+  .add { max-width: 210px; }
+  .warnline { color: var(--err); font-size: 13px; margin-top: 4px; }
+  .skip td { background: #fafafa; }
+  .skip .nm { color: var(--mute); }
+  .nm { font-weight: 700; white-space: nowrap; }
+  .nm small { color: var(--mute); font-weight: 400; }
+  .grid { display: grid; grid-template-columns: 90px repeat(auto-fill, minmax(190px, 1fr)); gap: 8px; align-items: start; }
+  .slot { display: grid; grid-template-columns: 96px 1fr; gap: 10px; padding: 10px 0; border-bottom: 1px solid var(--line); }
+  .slot .h { font-weight: 700; color: var(--pri); }
+  .cls { display: flex; flex-wrap: wrap; gap: 8px; }
+  .box { border: 1px solid var(--line); border-radius: 10px; padding: 8px 10px; min-width: 180px; flex: 1 1 200px; max-width: 280px; background: #fff; }
+  .box b { display: block; font-size: 14px; }
+  .box .tc { color: var(--mute); font-size: 12px; }
+  .box .ss { font-size: 13px; margin-top: 4px; line-height: 1.55; }
+  .box.zero { opacity: .55; }
+  .sum { display: flex; gap: 18px; flex-wrap: wrap; font-size: 14px; margin-top: 8px; }
+  .sum b { color: var(--pri); }
+  .sticky { position: sticky; bottom: 0; background: rgba(245,247,246,.96); border-top: 1px solid var(--line); padding: 10px 0; margin-top: 18px; }
+  label.ck { display: inline-flex; gap: 5px; align-items: center; font-size: 13px; color: var(--mute); white-space: nowrap; }
+  @media (max-width: 700px) { .slot { grid-template-columns: 1fr; } }
+</style>
+</head>
+<body>
+<main id="app"><p class="note">불러오는 중…</p></main>
+<script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.49.4/dist/umd/supabase.min.js"></script>
+<script src="config.js?v=50"></script>
+<script>
+{
+  const app = document.getElementById("app");
+  const esc = (v) => String(v ?? "").replace(/[&<>"']/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[c]));
+  const sb = supabase.createClient(window.SR_CONFIG.url, window.SR_CONFIG.key);
+  const SUBJ = ["국어", "수학", "영어", "사회", "과학", "한국사", "도덕"];
+  const LV = [["base", "초등"], ["ma", "중A"], ["mb", "중B"], ["a", "고A · 고졸"], ["b", "고B"], ["c", "고C"]];
+  const SLOTS = ["15:00", "16:00", "18:30", "19:30", "20:30"];
+  const clone = (o) => JSON.parse(JSON.stringify(o));
+  // "19:30" → "오후 7:30-8:20" (회당 50분)
+  const timeText = (slot) => {
+    const m = /^(\d{1,2}):(\d{2})$/.exec(slot || ""); if (!m) return slot || "";
+    const a = +m[1] * 60 + +m[2], b = a + 50, f = (x) => `${((Math.floor(x / 60) + 11) % 12) + 1}:${String(x % 60).padStart(2, "0")}`;
+    return `${+m[1] >= 12 ? "오후" : "오전"} ${f(a)}-${f(b)}`;
+  };
+  // 과정 이름으로 과목·단계 짐작
+  const guessLv = (c) => /^초/.test(c) ? "base" : /^중A/.test(c) ? "ma" : /^중B/.test(c) ? "mb" : /^고B/.test(c) ? "b" : /^고C/.test(c) ? "c" : /^고/.test(c) ? "a" : "";
+  const guessSub = (c) => SUBJ.slice().sort((x, y) => y.length - x.length).find((s) => c.includes(s)) || "";
+  const newId = () => "k" + Math.random().toString(36).slice(2, 8);
+
+  let TERMS = [], T = null, STU = [], tab = "stu", note = "", err = false, dirty = false, armApply = false;
+
+  const fail = (h) => (app.innerHTML = `<h1>분기 수업 배치</h1><div class="msg err">${h}</div>`);
+  async function start() {
+    const { data: { session } } = await sb.auth.getSession();
+    if (!session) return fail(`선생님 화면에서 먼저 로그인해 주세요. <a href="./">선생님 화면 열기</a> → 로그인 후 이 페이지를 새로고침하세요.`);
+    const { data: ok } = await sb.rpc("sr_can_access");
+    if (!ok) return fail("승인된 선생님 계정만 쓸 수 있습니다.");
+    const [{ data: terms, error: e1 }, { data: stu, error: e2 }] = await Promise.all([
+      sb.from("sr_terms").select("*").order("start_month", { ascending: false }),
+      sb.from("sr_students").select("id,name,age,community").order("name"),
+    ]);
+    if (e1 || e2) return fail("불러오지 못했습니다: " + esc((e1 || e2).message));
+    TERMS = terms || []; STU = stu || [];
+    const want = new URLSearchParams(location.search).get("term");
+    pick((TERMS.find((t) => t.id === want) || TERMS[0] || {}).id);
+  }
+  function pick(id) {
+    const t = TERMS.find((x) => x.id === id);
+    T = t ? clone(t) : null;
+    if (T) { T.classes = T.classes || []; T.assign = T.assign || {}; T.extra = T.extra || {}; T.skip = T.skip || []; }
+    dirty = false; armApply = false; draw();
+  }
+
+  const byId = () => Object.fromEntries(T.classes.map((c) => [c.id, c]));
+  const sortCls = (list) => list.slice().sort((a, b) => (a.slot || "").localeCompare(b.slot || "") || (a.course || "").localeCompare(b.course || "", "ko"));
+  const stuClasses = (sid) => { const m = byId(); return sortCls((T.assign[sid] || []).map((id) => m[id]).filter(Boolean)); };
+  const clashes = (list) => { const n = {}; list.forEach((c) => (n[c.slot] = (n[c.slot] || 0) + 1)); return new Set(Object.keys(n).filter((k) => n[k] > 1)); };
+  const members = (cid) => STU.filter((s) => (T.assign[s.id] || []).includes(cid));
+  const touch = () => { dirty = true; armApply = false; };
+
+  function draw() {
+    if (!T) {
+      app.innerHTML = `<h1>분기 수업 배치</h1><p class="note">아직 만든 분기가 없습니다.</p>${newTermForm()}`;
+      bindNew(); return;
+    }
+    const assigned = STU.filter((s) => (T.assign[s.id] || []).length);
+    const clashN = assigned.filter((s) => clashes(stuClasses(s.id)).size).length;
+    const needN = assigned.filter((s) => stuClasses(s.id).some((c) => /확인 필요/.test(c.course))).length;
+    app.innerHTML = `<h1>분기 수업 배치</h1>
+      <p class="note">분기마다 <b>수업 목록</b>(시간·과정·강사)을 만들고 <b>학생마다 수업을 고르면</b>, 버튼 한 번으로 모든 학생 로드맵의 그 분기 칸, <b>“${esc(T.title)} 수업” 표</b>, <b>시간 겹침 확인</b>이 바뀝니다. 같은 시간에 수업이 두 개면 빨간색으로 보입니다.</p>
+      <div class="bar">
+        <select id="term">${TERMS.map((t) => `<option value="${esc(t.id)}" ${t.id === T.id ? "selected" : ""}>${esc(t.title)}</option>`).join("")}</select>
+        <button class="btn sm" id="newterm">+ 새 분기 만들기</button>
+        <a class="btn sm" href="./" >선생님 화면으로</a>
+      </div>
+      <div id="nt"></div>
+      <div class="card">
+        <div class="bar" style="gap:14px">
+          <label>분기 이름 <input id="title" value="${esc(T.title)}" style="width:150px"></label>
+          <label>로드맵 시작 달 <input id="sm" type="month" value="${esc(T.start_month)}" style="width:150px"></label>
+          <label style="flex:1;min-width:260px">표 아래 메모 <input id="tnote" value="${esc(T.note || "")}" style="width:100%"></label>
+        </div>
+        <div class="sum"><span>수업 <b>${T.classes.length}</b>개</span><span>배정된 학생 <b>${assigned.length}</b>명</span>
+          <span>시간 겹침 <b style="color:${clashN ? "var(--err)" : "inherit"}">${clashN}</b>명</span>${needN ? `<span>반 확인 필요 <b style="color:var(--warn)">${needN}</b>명</span>` : ""}
+          <span class="cnt">${T.applied_at ? "마지막으로 로드맵에 반영: " + esc(new Date(T.applied_at).toLocaleString("ko-KR")) : "아직 로드맵에 반영하지 않았습니다"}</span></div>
+      </div>
+      ${note ? `<div class="msg ${err ? "err" : "ok"}">${esc(note)}</div>` : ""}
+      <div class="tabs">
+        <button class="tab ${tab === "stu" ? "on" : ""}" data-tab="stu">학생별 배치</button>
+        <button class="tab ${tab === "grid" ? "on" : ""}" data-tab="grid">시간표 보기</button>
+        <button class="tab ${tab === "cls" ? "on" : ""}" data-tab="cls">수업 목록 고치기</button>
+      </div>
+      <div id="body">${tab === "stu" ? stuView() : tab === "grid" ? gridView() : clsView()}</div>
+      <div class="sticky"><div class="bar">
+        <button class="btn pri" id="save" ${dirty ? "" : "disabled"}>저장</button>
+        <button class="btn ${armApply ? "warn" : "pri"}" id="apply">${armApply ? "한 번 더 누르면 반영합니다" : "저장하고 로드맵에 반영"}</button>
+        <span class="cnt">${dirty ? "고친 내용이 아직 저장되지 않았습니다." : "저장됨"} · “반영”은 체크된 학생의 로드맵 ${esc(T.start_month.replace("-", "년 ") + "월")}이 들어 있는 칸을 이 배치로 바꿉니다.</span>
+      </div></div>`;
+    bind();
+  }
+
+  function classOptions(except) {
+    const ex = new Set(except || []);
+    return SLOTS.concat([...new Set(T.classes.map((c) => c.slot))].filter((s) => !SLOTS.includes(s))).sort().map((s) => {
+      const list = sortCls(T.classes.filter((c) => c.slot === s && !ex.has(c.id)));
+      return list.length ? `<optgroup label="${esc(timeText(s))}">${list.map((c) => `<option value="${esc(c.id)}">${esc(c.course)} · ${esc(c.teacher || "")}</option>`).join("")}</optgroup>` : "";
+    }).join("");
+  }
+
+  function stuView() {
+    const rows = STU.map((s) => ({ s, list: stuClasses(s.id) }));
+    const has = rows.filter((r) => r.list.length || T.extra[r.s.id]), none = rows.filter((r) => !r.list.length && !T.extra[r.s.id]);
+    const row = ({ s, list }) => {
+      const bad = clashes(list), skip = T.skip.includes(s.id);
+      return `<tr class="${skip ? "skip" : ""}"><td class="nm">${esc(s.name)}${s.age ? ` <small>(${esc(s.age)})</small>` : ""}</td>
+        <td><div class="chips">${list.map((c) => `<span class="chip ${bad.has(c.slot) ? "bad" : /확인 필요/.test(c.course) ? "need" : ""}"><span class="t">${esc(timeText(c.slot).replace("오후 ", ""))}</span>${esc(c.course)}<button data-rm="${esc(s.id)}|${esc(c.id)}" title="빼기" aria-label="${esc(c.course)} 빼기">✕</button></span>`).join("")}
+          <select class="add" data-add="${esc(s.id)}"><option value="">+ 수업 넣기</option>${classOptions(T.assign[s.id])}</select></div>
+          ${bad.size ? `<div class="warnline">같은 시간에 수업이 두 개: ${[...bad].map((k) => esc(timeText(k))).join(", ")}</div>` : ""}
+          <input class="w" data-extra="${esc(s.id)}" value="${esc(T.extra[s.id] || "")}" placeholder="기타 (예: 1~2월 외부 학원) — 비워 두면 안 나옵니다" style="margin-top:6px;width:100%;font-size:13px"></td>
+        <td><label class="ck"><input type="checkbox" data-skip="${esc(s.id)}" ${skip ? "" : "checked"}> 로드맵에 반영</label></td></tr>`;
+    };
+    return `<div class="card"><p class="note">수업은 시간 순서로 보입니다. <b>로드맵에 반영</b>을 끄면 그 학생은 표·로드맵을 건드리지 않습니다 (예: 로드맵을 따로 짠 학생).</p>
+      <div class="tw"><table><thead><tr><th style="width:110px">학생</th><th>수업</th><th style="width:120px"></th></tr></thead><tbody>${has.map(row).join("")}</tbody></table></div></div>
+      ${none.length ? `<div class="card"><h2>아직 수업이 없는 학생 ${none.length}명</h2><div class="tw"><table><tbody>${none.map(row).join("")}</tbody></table></div></div>` : ""}`;
+  }
+
+  function gridView() {
+    const slots = [...new Set(T.classes.map((c) => c.slot))].sort();
+    return `<div class="card"><p class="note">수업마다 배정된 학생입니다. 학생이 없는 수업은 흐리게 보입니다.</p>
+      ${slots.map((s) => `<div class="slot"><div class="h">${esc(timeText(s))}</div><div class="cls">${sortCls(T.classes.filter((c) => c.slot === s)).map((c) => { const m = members(c.id);
+        return `<div class="box ${m.length ? "" : "zero"}"><b>${esc(c.course)}</b><span class="tc">${esc(c.teacher || "강사 미정")} · ${m.length}명</span><div class="ss">${m.map((x) => esc(x.name)).join(", ") || "-"}</div></div>`; }).join("")}</div></div>`).join("")}</div>`;
+  }
+
+  function clsView() {
+    const slotSel = (c) => `<select data-cf="${esc(c.id)}|slot">${[...new Set(SLOTS.concat(c.slot ? [c.slot] : []))].sort().map((s) => `<option value="${s}" ${s === c.slot ? "selected" : ""}>${esc(timeText(s))}</option>`).join("")}<option value="*">다른 시간…</option></select>`;
+    return `<div class="card"><p class="note">강사배치표가 바뀌면 여기서 고치세요. 과정 이름을 바꾸면 그 수업을 고른 학생 모두에게 바뀐 이름이 들어갑니다. <b>과목</b>은 로드맵의 어느 줄에 들어갈지, <b>단계</b>는 칸 색깔입니다.</p>
+      <div class="tw"><table><thead><tr><th>시간</th><th>과정 이름</th><th>과목</th><th>단계</th><th>강사</th><th>학생</th><th></th></tr></thead><tbody>
+      ${sortCls(T.classes).map((c) => { const n = members(c.id).length; return `<tr><td>${slotSel(c)}</td>
+        <td><input class="w" data-cf="${esc(c.id)}|course" value="${esc(c.course)}" style="min-width:190px"></td>
+        <td><select data-cf="${esc(c.id)}|subject">${SUBJ.map((s) => `<option ${s === c.subject ? "selected" : ""}>${s}</option>`).join("")}</select></td>
+        <td><select data-cf="${esc(c.id)}|level">${LV.map(([k, l]) => `<option value="${k}" ${k === c.level ? "selected" : ""}>${l}</option>`).join("")}</select></td>
+        <td><input data-cf="${esc(c.id)}|teacher" value="${esc(c.teacher || "")}" style="width:120px"></td>
+        <td class="cnt">${n}명</td>
+        <td><button class="btn sm warn" data-del="${esc(c.id)}" ${n ? `title="학생 ${n}명에게서도 빠집니다"` : ""}>빼기</button></td></tr>`; }).join("")}
+      </tbody></table></div>
+      <div class="bar" style="margin-top:10px"><button class="btn sm" id="addcls">+ 수업 추가</button></div></div>`;
+  }
+
+  function newTermForm() {
+    const last = TERMS[0];
+    const nx = (() => { if (!last) return { id: "", title: "", sm: "" }; const [y, q] = last.id.split("-").map(Number); const ny = q >= 3 ? y + 1 : y, nq = q >= 3 ? 1 : q + 1; return { id: `${ny}-${nq}`, title: `${ny}년 ${nq}분기`, sm: `${ny}-${["01", "04", "09"][nq - 1]}` }; })();
+    return `<div class="card" id="ntf"><h2>새 분기 만들기</h2>
+      <div class="bar"><label>이름 <input id="n_title" value="${esc(nx.title)}" placeholder="2027년 2분기" style="width:150px"></label>
+      <label>로드맵 시작 달 <input id="n_sm" type="month" value="${esc(nx.sm)}"></label>
+      ${last ? `<label class="ck"><input type="checkbox" id="n_cp" checked> “${esc(last.title)}” 수업 목록 복사</label><label class="ck"><input type="checkbox" id="n_cpa"> 학생 배치도 복사</label>` : ""}
+      <button class="btn pri sm" id="n_go">만들기</button></div>
+      <p class="note" style="margin-top:8px">학사일정: 1분기 1월 말~4월 초 · 2분기 4월 중순~7월 초 · 3분기 9월 초~12월 초 (리뉴젠 아카데미 커리큘럼)</p></div>`;
+  }
+  function bindNew() {
+    const go = document.getElementById("n_go"); if (!go) return;
+    go.onclick = async () => {
+      const title = document.getElementById("n_title").value.trim(), sm = document.getElementById("n_sm").value;
+      const m = /(\d{4})\D+(\d)\s*분기/.exec(title);
+      if (!title || !sm) return say("이름과 시작 달을 넣어 주세요.", true);
+      const id = m ? `${m[1]}-${m[2]}` : title.replace(/\s+/g, "-");
+      if (TERMS.some((t) => t.id === id)) return say("같은 분기가 이미 있습니다.", true);
+      const last = TERMS[0], cp = document.getElementById("n_cp"), cpa = document.getElementById("n_cpa");
+      const row = { id, title, start_month: sm, note: last ? (last.note || "").replace(/\d{4}년 \d분기/, title) : "주 4회(월·화·목·금) · 회당 50분",
+        classes: last && cp && cp.checked ? last.classes : [], assign: last && cpa && cpa.checked ? last.assign : {}, extra: {}, skip: last && cpa && cpa.checked ? last.skip : [] };
+      const { data, error } = await sb.from("sr_terms").insert(row).select().single();
+      if (error) return say("만들지 못했습니다: " + error.message, true);
+      TERMS.unshift(data); TERMS.sort((a, b) => b.start_month.localeCompare(a.start_month));
+      note = `${title}을 만들었습니다.`; err = false; pick(id);
+    };
+  }
+  const say = (m, e) => { note = m; err = !!e; draw(); };
+
+  function bind() {
+    const $ = (id) => document.getElementById(id);
+    $("term").onchange = (e) => { if (dirty && !window.confirm("저장하지 않은 내용이 있습니다. 다른 분기로 바꿀까요?")) { e.target.value = T.id; return; } note = ""; pick(e.target.value); };
+    $("newterm").onclick = () => { $("nt").innerHTML = newTermForm(); bindNew(); };
+    $("title").oninput = (e) => { T.title = e.target.value; touch(); $("save").disabled = false; };
+    $("sm").onchange = (e) => { T.start_month = e.target.value; touch(); draw(); };
+    $("tnote").oninput = (e) => { T.note = e.target.value; touch(); $("save").disabled = false; };
+    document.querySelectorAll("[data-tab]").forEach((b) => (b.onclick = () => { tab = b.dataset.tab; draw(); }));
+    const body = $("body");
+    body.onclick = (e) => {
+      const rm = e.target.closest("[data-rm]"), del = e.target.closest("[data-del]");
+      if (rm) { const [sid, cid] = rm.dataset.rm.split("|"); T.assign[sid] = (T.assign[sid] || []).filter((x) => x !== cid); if (!T.assign[sid].length) delete T.assign[sid]; touch(); draw(); }
+      else if (del) { const cid = del.dataset.del; T.classes = T.classes.filter((c) => c.id !== cid); Object.keys(T.assign).forEach((k) => { T.assign[k] = T.assign[k].filter((x) => x !== cid); if (!T.assign[k].length) delete T.assign[k]; }); touch(); draw(); }
+      else if (e.target.id === "addcls") { T.classes.push({ id: newId(), slot: "15:00", time: timeText("15:00"), course: "", subject: "국어", level: "a", teacher: "" }); touch(); draw(); const ins = body.querySelectorAll("input[data-cf$='|course']"); const last = [...ins].find((x) => !x.value); if (last) last.focus(); }
+    };
+    body.onchange = (e) => {
+      const t = e.target;
+      if (t.dataset.add) { if (!t.value) return; const a = T.assign[t.dataset.add] = T.assign[t.dataset.add] || []; if (!a.includes(t.value)) a.push(t.value); touch(); draw(); }
+      else if (t.dataset.skip) { const id = t.dataset.skip; T.skip = T.skip.filter((x) => x !== id); if (!t.checked) T.skip.push(id); touch(); draw(); }
+      else if (t.dataset.cf) {
+        const [cid, k] = t.dataset.cf.split("|"), c = T.classes.find((x) => x.id === cid); if (!c) return;
+        if (k === "slot") { let v = t.value; if (v === "*") { v = (window.prompt("시작 시간 (24시간, 예: 17:00)", "17:00") || "").trim(); if (!/^\d{1,2}:\d{2}$/.test(v)) return draw(); v = v.padStart(5, "0"); } c.slot = v; c.time = timeText(v); }
+        else c[k] = t.value.trim();
+        if (k === "course") { const l = guessLv(c.course), s = guessSub(c.course); if (l) c.level = l; if (s) c.subject = s; }
+        touch(); draw();
+      }
+    };
+    body.oninput = (e) => {
+      const t = e.target;
+      if (t.dataset.extra != null) { const v = t.value; if (v.trim()) T.extra[t.dataset.extra] = v; else delete T.extra[t.dataset.extra]; dirty = true; armApply = false; $("save").disabled = false; }
+    };
+    $("save").onclick = () => save(false);
+    $("apply").onclick = () => { if (!armApply) { armApply = true; draw(); return; } save(true); };
+  }
+
+  async function save(apply) {
+    const bad = T.classes.filter((c) => !c.course.trim());
+    if (bad.length) { tab = "cls"; return say("과정 이름이 빈 수업이 있습니다. 이름을 넣거나 빼 주세요.", true); }
+    T.classes.forEach((c) => (c.time = timeText(c.slot)));
+    const row = { title: T.title.trim(), start_month: T.start_month, note: T.note, classes: T.classes, assign: T.assign, extra: T.extra, skip: T.skip, updated_at: new Date().toISOString() };
+    const { data, error } = await sb.from("sr_terms").update(row).eq("id", T.id).select().single();
+    if (error) return say("저장하지 못했습니다: " + error.message, true);
+    const i = TERMS.findIndex((t) => t.id === T.id); TERMS[i] = data; dirty = false; armApply = false;
+    if (!apply) { T = clone(data); return say("저장했습니다."); }
+    const { data: n, error: e2 } = await sb.rpc("sr_term_apply", { p_term: T.id });
+    if (e2) return say("저장은 했지만 로드맵에 반영하지 못했습니다: " + e2.message, true);
+    TERMS[i].applied_at = new Date().toISOString(); T = clone(TERMS[i]);
+    say(`저장하고 학생 ${n}명의 로드맵·“${T.title} 수업” 표·시간 겹침 확인을 바꿨습니다. 선생님 화면에서 새로고침하면 보입니다.`);
+  }
+
+  window.addEventListener("beforeunload", (e) => { if (dirty) { e.preventDefault(); e.returnValue = ""; } });
+  start();
+}
+</script>
+</body>
+</html>

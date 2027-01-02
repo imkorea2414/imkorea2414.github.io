@@ -1,0 +1,222 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>점수 한꺼번에 입력 | 리뉴젠</title>
+<meta name="robots" content="noindex">
+<meta name="referrer" content="no-referrer">
+<link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/pretendard@1.3.9/dist/web/static/pretendard.min.css">
+<style>
+  :root { --ink: #16201f; --mute: #66726f; --line: #dfe5e3; --pri: #1f5f5b; --bg: #f5f7f6; --err: #c0392b; --ok: #1e7a46; --warn: #b7791f; }
+  * { box-sizing: border-box; }
+  body { margin: 0; font-family: Pretendard, -apple-system, system-ui, sans-serif; color: var(--ink); background: var(--bg); }
+  main { max-width: 1040px; margin: 0 auto; padding: 22px 16px 60px; }
+  h1 { font-size: 24px; margin: 0 0 6px; }
+  h2 { font-size: 17px; margin: 0 0 8px; }
+  .note { color: var(--mute); font-size: 14px; line-height: 1.6; margin: 0 0 10px; }
+  .card { background: #fff; border: 1px solid var(--line); border-radius: 14px; padding: 14px 16px; margin-top: 14px; }
+  .row { display: grid; grid-template-columns: repeat(4, 1fr); gap: 10px; }
+  .row label { font-size: 13px; color: var(--mute); display: block; margin-bottom: 4px; }
+  select, input, textarea { font: inherit; font-size: 15px; padding: 8px 9px; border: 1px solid var(--line); border-radius: 9px; background: #fff; color: var(--ink); width: 100%; }
+  textarea { min-height: 190px; font-size: 14px; line-height: 1.55; font-family: ui-monospace, Menlo, Consolas, Pretendard, monospace; }
+  .btn { font: inherit; font-size: 15px; font-weight: 600; padding: 10px 14px; border: 0; border-radius: 10px; background: #e8efee; color: var(--pri); cursor: pointer; text-decoration: none; white-space: nowrap; }
+  .btn.pri { background: var(--pri); color: #fff; }
+  .btn:disabled { opacity: .5; cursor: default; }
+  .bar { display: flex; flex-wrap: wrap; gap: 8px; align-items: center; margin-top: 12px; }
+  .msg { margin-top: 12px; padding: 11px 13px; border-radius: 10px; font-size: 14px; line-height: 1.5; }
+  .msg.err { background: #fdecea; color: var(--err); }
+  .msg.ok { background: #e8f5ee; color: var(--ok); }
+  table { border-collapse: collapse; width: 100%; font-size: 14px; }
+  th, td { border-bottom: 1px solid var(--line); padding: 7px 6px; text-align: left; }
+  th { font-size: 13px; color: var(--mute); font-weight: 600; }
+  .tw { overflow-x: auto; }
+  .bad td { background: #fdf3f2; }
+  .old { color: var(--mute); text-decoration: line-through; margin-right: 4px; }
+  .chg { background: #fff8e6; }
+  .tag { display: inline-block; font-size: 12px; padding: 2px 7px; border-radius: 999px; background: #eef5f3; color: var(--pri); }
+  .tag.e { background: #fdecea; color: var(--err); }
+  .tag.w { background: #fff3d6; color: var(--warn); }
+  .ck { display: inline-flex; gap: 6px; align-items: center; font-size: 14px; }
+  .ck input { width: auto; }
+  .ex { font-family: ui-monospace, Menlo, Consolas, monospace; font-size: 13px; background: #f3f6f5; padding: 8px 10px; border-radius: 8px; white-space: pre; overflow-x: auto; margin: 6px 0 0; }
+  @media (max-width: 720px) { .row { grid-template-columns: 1fr 1fr; } }
+</style>
+</head>
+<body>
+<main id="app"><p class="note">불러오는 중…</p></main>
+<script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.49.4/dist/umd/supabase.min.js"></script>
+<script src="config.js?v=50"></script>
+<script>
+  window.SR = window.SR || {};
+  window.SR.esc = (v) => String(v ?? "").replace(/[&<>"']/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[c]));
+</script>
+<script src="js/scores.js?v=56"></script>
+<script>
+{
+  const app = document.getElementById("app");
+  const esc = window.SR.esc;
+  const SRS = window.SRS;
+  const sb = supabase.createClient(window.SR_CONFIG.url, window.SR_CONFIG.key);
+  const KINDS = SRS.DEFS.filter((d) => ["monthly", "ged", "gedm"].includes(d.key));
+  const def = (k) => SRS.DEFS.find((d) => d.key === k);
+  const norm = (s) => String(s || "").replace(/\s+/g, "");
+  const clone = (o) => JSON.parse(JSON.stringify(o));
+
+  let STU = [], F = { kind: "monthly", label: "", date: "", subj: "국어", pre: "", text: "", over: true }, P = null, note = "", err = false, busy = false;
+
+  const fail = (h) => (app.innerHTML = `<h1>점수 한꺼번에 입력</h1><div class="msg err">${h}</div>`);
+  async function start() {
+    const { data: { session } } = await sb.auth.getSession();
+    if (!session) return fail(`선생님 화면에서 먼저 로그인해 주세요. <a href="./">선생님 화면 열기</a> → 로그인 후 이 페이지를 새로고침하세요.`);
+    const { data: ok } = await sb.rpc("sr_can_access");
+    if (!ok) return fail("승인된 선생님 계정만 쓸 수 있습니다.");
+    await load();
+    const m = new Date().getMonth() + 1; F.label = `${m}월`;
+    draw();
+  }
+  async function load() {
+    const { data, error } = await sb.from("sr_students").select("id,name,age,entered,input,report").order("name");
+    if (error) return fail("학생 목록을 불러오지 못했습니다: " + esc(error.message));
+    STU = data || [];
+  }
+  const scoresOf = (s) => {
+    const got = (s.input && s.input.scores) || SRS.fromReport(s.report) || {};
+    return { ...SRS.blank(), ...clone(got) };
+  };
+  // 이미 쓰인 회차 이름 (자동 완성)
+  const labels = (k) => { const c = {}; STU.forEach((s) => { const t = scoresOf(s)[k]; (t && t.rows || []).forEach((r) => { const v = String(r[0] || "").trim(); if (v) c[v] = (c[v] || 0) + 1; }); }); return Object.entries(c).sort((a, b) => b[1] - a[1]).map((x) => x[0]); };
+  const subjects = (k) => def(k).cols.slice(def(k).info);
+
+  // 붙여 넣은 글 읽기: ① 표 (첫 줄에 이름·과목, 탭/쉼표로 나뉨)  ② "이름 점수 [반]" 한 줄씩
+  function parse() {
+    const lines = F.text.split(/\r?\n/).map((l) => l.trim()).filter(Boolean);
+    if (!lines.length) return null;
+    const split = (l) => (l.includes("\t") ? l.split("\t") : l.includes(",") ? l.split(",") : l.split(/\s{2,}|\s*\|\s*/)).map((x) => x.trim());
+    const head = split(lines[0]);
+    const known = subjects(F.kind).concat(["국어", "수학", "영어", "사회", "과학", "도덕", "한국사", "선택"]);
+    const items = [];
+    if (head.length >= 2 && head.some((h) => known.includes(h))) {
+      const ni = Math.max(0, head.findIndex((h) => /이름|학생/.test(h)));
+      lines.slice(1).forEach((l) => { const c = split(l); head.forEach((h, i) => { if (i === ni || !h || !String(c[i] ?? "").trim()) return; items.push({ name: c[ni], subj: h, raw: c[i].trim() }); }); });
+      return { mode: "table", items };
+    }
+    lines.forEach((l) => {
+      const m = /^(\S+)\s+(.+)$/.exec(l.replace(/[:：\t,]/g, " ").trim());
+      if (!m) return items.push({ name: l, subj: F.subj, raw: "" });
+      let rest = m[2].trim(), pre = "";
+      const a = /^(초[ABC]|중[AB]|고[ABC]|고졸|중졸)\s*(.+)$/.exec(rest), b = /^(.+?)\s+(초[ABC]|중[AB]|고[ABC]|고졸|중졸)$/.exec(rest);
+      if (a) { pre = a[1]; rest = a[2]; } else if (b) { pre = b[2]; rest = b[1]; }
+      items.push({ name: m[1], subj: F.subj, raw: rest.trim(), pre });
+    });
+    return { mode: "line", items };
+  }
+  const cellValue = (it) => {
+    const v = it.raw; if (!v) return "";
+    if (F.kind !== "monthly") return v;
+    const pre = it.pre || (/^(초[ABC]|중[AB]|고[ABC]|고졸|중졸)\s/.test(v) ? "" : F.pre.trim());
+    return /^-?\d/.test(v) && pre ? `${pre} ${v}` : v;
+  };
+
+  function preview() {
+    const p = parse(); if (!p) return null;
+    const byName = {}; STU.forEach((s) => (byName[norm(s.name)] = (byName[norm(s.name)] || []).concat(s)));
+    const label = F.label.trim();
+    const rows = p.items.map((it) => {
+      const hit = byName[norm(it.name)] || [];
+      const s = hit.length === 1 ? hit[0] : null;
+      const val = cellValue(it);
+      let old = "";
+      if (s) { const t = scoresOf(s)[F.kind], ci = t.cols.indexOf(it.subj), r = t.rows.find((r) => String(r[0] || "").trim() === label); if (r && ci >= 0) old = String(r[ci] ?? "").trim(); }
+      const prob = !it.raw ? "점수가 없습니다" : !hit.length ? "앱에 없는 이름" : hit.length > 1 ? "같은 이름이 여러 명" : "";
+      return { ...it, s, val, old, prob };
+    });
+    return { mode: p.mode, rows };
+  }
+
+  function draw() {
+    const d = def(F.kind), labs = labels(F.kind), subs = subjects(F.kind);
+    P = preview();
+    const okRows = P ? P.rows.filter((r) => !r.prob && (F.over || !r.old)) : [];
+    const nStu = new Set(okRows.map((r) => r.s.id)).size;
+    app.innerHTML = `<h1>점수 한꺼번에 입력</h1>
+      <p class="note">반 전체 시험 점수를 <b>한 번에 붙여 넣어</b> 학생마다 성적표에 넣습니다. 넣으면 학생 리포트의 <b>${esc(d.rtitle)}</b> 표와 점수 추이 그래프가 바로 바뀝니다 (선생님 화면에서 한 명씩 “자료 수정 → 저장”하는 것과 같습니다).</p>
+      ${note ? `<div class="msg ${err ? "err" : "ok"}">${note}</div>` : ""}
+      <div class="card">
+        <div class="row">
+          <div><label>성적표</label><select id="kind">${KINDS.map((k) => `<option value="${k.key}" ${k.key === F.kind ? "selected" : ""}>${esc(k.title)}</option>`).join("")}</select></div>
+          <div><label>${F.kind === "monthly" ? "회차 (줄 이름)" : "구분 (줄 이름)"}</label><input id="label" list="labs" value="${esc(F.label)}" placeholder="${F.kind === "monthly" ? "예: 1월, 12월 보충" : "예: 4월 실전 (고졸)"}"><datalist id="labs">${labs.map((l) => `<option value="${esc(l)}">`).join("")}</datalist></div>
+          ${F.kind !== "monthly" ? `<div><label>일자</label><input id="date" value="${esc(F.date)}" placeholder="27.04.04"></div>` : ""}
+          <div><label>과목 <span style="font-size:12px">(한 줄씩 넣을 때)</span></label><select id="subj">${[...new Set(subs.concat(F.subj ? [F.subj] : []))].map((s) => `<option ${s === F.subj ? "selected" : ""}>${esc(s)}</option>`).join("")}<option value="*">다른 과목…</option></select></div>
+          ${F.kind === "monthly" ? `<div><label>반·교재 (점수 앞에 붙음)</label><input id="pre" value="${esc(F.pre)}" placeholder="예: 고A, 중B (비워도 됨)"></div>` : ""}
+        </div>
+        <label style="display:block;font-size:13px;color:var(--mute);margin:12px 0 4px">점수 붙여 넣기</label>
+        <textarea id="text" placeholder="김가은 26&#10;송다은 중A 41&#10;한진리 미응시">${esc(F.text)}</textarea>
+        <p class="note" style="margin-top:6px">두 가지 모양을 읽습니다. <b>① 한 과목씩:</b> 한 줄에 “이름 점수” (반이 다르면 “이름 중A 26”). <b>② 여러 과목 한 번에:</b> 구글 시트에서 <b>이름·과목 칸 제목까지</b> 복사해 붙여 넣기.</p>
+        <div class="ex">이름	국어	수학	영어
+김가은	58	중A 41	26</div>
+        <div class="bar"><label class="ck"><input type="checkbox" id="over" ${F.over ? "checked" : ""}> 이미 점수가 있으면 새 점수로 바꾸기</label></div>
+      </div>
+      ${P ? `<div class="card"><h2>미리 보기 <span class="tag">${P.mode === "table" ? "표로 읽음" : "한 줄씩 읽음"}</span></h2>
+        <div class="tw"><table><thead><tr><th>붙여 넣은 이름</th><th>앱의 학생</th><th>과목</th><th>“${esc(F.label || "?")}” 칸에 들어갈 값</th><th></th></tr></thead><tbody>
+        ${P.rows.map((r) => `<tr class="${r.prob ? "bad" : ""}"><td>${esc(r.name)}</td><td>${r.s ? esc(r.s.name) + (r.s.age ? ` <span class="note">(${esc(r.s.age)})</span>` : "") : "-"}</td><td>${esc(r.subj)}${r.s && !scoresOf(r.s)[F.kind].cols.includes(r.subj) ? ` <span class="tag w">새 과목 칸</span>` : ""}</td>
+          <td class="${r.old && r.old !== r.val ? "chg" : ""}">${r.old && r.old !== r.val ? `<span class="old">${esc(r.old)}</span>` : ""}${esc(r.val)}</td>
+          <td>${r.prob ? `<span class="tag e">${esc(r.prob)}</span>` : r.old && r.old !== r.val ? (F.over ? `<span class="tag w">바꿈</span>` : `<span class="tag">그대로 둠</span>`) : r.old === r.val ? `<span class="tag">같음</span>` : ""}</td></tr>`).join("")}
+        </tbody></table></div>
+        <div class="bar"><button class="btn pri" id="go" ${okRows.length && F.label.trim() && !busy ? "" : "disabled"}>${busy ? "넣는 중…" : `학생 ${nStu}명 성적표에 넣기`}</button>
+          ${!F.label.trim() ? `<span class="tag e">회차를 넣어 주세요</span>` : ""}
+          ${P.rows.some((r) => r.prob) ? `<span class="note" style="margin:0">빨간 줄은 넣지 않습니다. 이름을 앱과 똑같이 고치면 들어갑니다.</span>` : ""}</div></div>` : ""}
+      <div class="bar"><a class="btn" href="./">선생님 화면으로</a><a class="btn" href="classes.html">분기 수업 배치</a></div>`;
+    bind();
+  }
+
+  function bind() {
+    const $ = (id) => document.getElementById(id);
+    const keep = (id, k, live) => { const el = $(id); if (!el) return; el[live ? "oninput" : "onchange"] = () => { F[k] = el.type === "checkbox" ? el.checked : el.value; note = ""; redraw(id); }; };
+    const redraw = (focusId) => { const el = $(focusId), pos = el && el.selectionStart; draw(); const n = $(focusId); if (n && focusId !== "kind" && focusId !== "subj" && focusId !== "over") { n.focus(); try { n.setSelectionRange(pos, pos); } catch (e) {} } };
+    $("kind").onchange = (e) => { F.kind = e.target.value; F.subj = subjects(F.kind)[0]; F.label = F.kind === "monthly" ? `${new Date().getMonth() + 1}월` : ""; note = ""; draw(); };
+    $("subj").onchange = (e) => { let v = e.target.value; if (v === "*") v = (window.prompt("과목 이름", "") || "").trim(); if (v) F.subj = v; draw(); };
+    keep("label", "label", true); keep("date", "date", true); keep("pre", "pre", true); keep("text", "text", true); keep("over", "over");
+    const go = $("go"); if (go) go.onclick = save;
+  }
+
+  async function save() {
+    if (busy || !P) return;
+    const label = F.label.trim(), d = def(F.kind);
+    const todo = {};
+    P.rows.filter((r) => !r.prob && (F.over || !r.old)).forEach((r) => (todo[r.s.id] = (todo[r.s.id] || []).concat(r)));
+    busy = true; draw();
+    let ok = 0; const bad = [];
+    for (const sid of Object.keys(todo)) {
+      // 넣기 직전에 최신 자료를 다시 읽는다 (다른 선생님이 고친 것 덮지 않게)
+      const { data: s, error } = await sb.from("sr_students").select("id,name,age,entered,input,report").eq("id", sid).single();
+      if (error || !s) { bad.push(todo[sid][0].name); continue; }
+      const sc = scoresOf(s), t = sc[F.kind] = sc[F.kind] || { cols: d.cols.slice(), rows: [], note: "" };
+      t.rows = (t.rows || []).filter((r) => r.some((v) => String(v).trim()));
+      let row = t.rows.find((r) => String(r[0] || "").trim() === label);
+      if (!row) { row = t.cols.map(() => ""); row[0] = label; t.rows.push(row); }
+      if (d.info > 1 && F.date.trim() && !String(row[1] || "").trim()) row[1] = F.date.trim();
+      todo[sid].forEach((r) => {
+        let ci = t.cols.indexOf(r.subj);
+        if (ci < 0) { t.cols.push(r.subj); t.rows.forEach((x) => x.push("")); ci = t.cols.length - 1; }
+        if (F.over || !String(row[ci] || "").trim()) row[ci] = r.val;
+      });
+      const input = { ...(s.input || {}), scores: SRS.clean(sc) };
+      const base = s.report || { name: s.name, age: s.age, entered: s.entered };
+      const report = SRS.mergeIntoReport(base, input.scores);
+      const { error: e2 } = await sb.from("sr_students").update({ input, report, updated_at: new Date().toISOString() }).eq("id", sid);
+      if (e2) bad.push(s.name); else ok++;
+    }
+    busy = false;
+    await load();
+    note = `${esc(label)} ${esc(d.title)} 점수를 학생 <b>${ok}명</b> 성적표에 넣었습니다.` + (bad.length ? ` 넣지 못한 학생: ${bad.map(esc).join(", ")}` : "") + ` 선생님 화면에서 학생을 열면 리포트 표·그래프가 바뀌어 있습니다.`;
+    err = !!bad.length && !ok;
+    F.text = "";
+    draw();
+  }
+
+  start();
+}
+</script>
+</body>
+</html>
