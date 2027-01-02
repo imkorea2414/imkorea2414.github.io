@@ -237,7 +237,10 @@
     if (opts.internal && arr(r.checks).length) h += sec("확인이 필요한 부분", `<ol class="checks">${arr(r.checks).map((c) => `<li><b>${esc(c.title)}</b>: ${esc(c.body)}</li>`).join("")}</ol>`, `<span class="int">선생님만 보임</span>`);
     // 진로·진학 맞춤 학습 (계열·경로를 고른 경우)
     { const tr = window.SRT ? window.SRT.section(r) : ""; if (tr) h += sec("진로·진학 맞춤 학습", tr, "", "sec-track"); }
+    // 대학 편입 준비 안내 (로드맵에 편입 계획이 있으면)
+    { const tf = window.SRTF ? window.SRTF.section(r) : ""; if (tf) h += sec("대학 편입 준비 안내", tf, "", "sec-track"); }
     const srcs = arr(r.sources).slice();
+    if (window.SRTF) window.SRTF.sources(r).forEach((x) => { if (!srcs.some((y) => y.title === x.title)) srcs.push(x); });
     if (window.SRT) window.SRT.sources(r).forEach((x) => { if (!srcs.some((y) => y.title === x.title)) srcs.splice(Math.max(0, srcs.length - (srcs.length && !srcs[srcs.length - 1].url ? 1 : 0)), 0, x); });
     if (srcs.length) h += sec("참고 자료", `<ol class="srcs">${srcs.map((x) => `<li>${/^https?:\/\//.test(x.url || "") ? `<a href="${esc(x.url)}" target="_blank" rel="noopener">${esc(x.title)}</a>` : esc(x.title)}${x.note ? ` <span class="note">${esc(x.note)}</span>` : ""}</li>`).join("")}</ol>`);
     h += `<p class="foot">리뉴젠 로드맵 · 입력 자료를 바탕으로 담임이 정리한 자료입니다.</p>`;
