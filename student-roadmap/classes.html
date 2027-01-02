@@ -76,6 +76,17 @@
   const LV = [["base", "초등"], ["ma", "중A"], ["mb", "중B"], ["a", "고A · 고졸"], ["b", "고B"], ["c", "고C"]];
   const SLOTS = ["15:00", "16:00", "18:30", "19:30", "20:30"];
   const clone = (o) => JSON.parse(JSON.stringify(o));
+  // 리뉴젠 아카데미 커리큘럼 (renewgenacademy.com → 커리큘럼 · 연간 커리큘럼, 2027.01 확인). 1분기 1월 말~4월 초 · 2분기 4월 중순~7월 초 · 3분기 9월 초~12월 초
+  const CURR = {
+    "국어": { "중A": ["중1", "중2-1", "중2-2"], "중B": ["중졸", "중3-1", "중3-2"], "고A": ["고졸", "수능 개념 기본기 완성"], "고B": ["평가원 기출 및 약점 분석"], "고C": ["EBS 연계 및 수능 최종 완성"] },
+    "수학": { "중A": ["중1-1", "중1-2", "중2-1"], "중B": ["중졸", "중2-2", "중3-1", "중3-2"], "고A": ["공통수학1", "공통수학2", "대수"], "고B": ["미적분 Ⅰ", "확률과 통계", "수능기출"], "고C": ["수능기출/EBS 연계", "문제풀이", "실전 모의고사"] },
+    "영어": { "중A": ["기초 영문법"], "중B": ["기본 영문법"], "고A": ["구문독해 및 영어듣기"], "고B": ["수능 독해 연습"], "고C": ["수능 문제 풀이"] },
+    "사회": { "중A": ["중1-1", "중1-2", "중2(한국사)"], "중B": ["중졸", "중3-1", "중3-2"], "고A": ["고졸", "통합사회(개념)", "통합사회(문풀)"] },
+    "과학": { "중A": ["중1-1", "중1-2", "중2-1"], "중B": ["중2-2", "중3-1", "중3-2"], "고A": ["고졸", "통합과학1", "통합과학2"], "고B": ["화학 Ⅰ", "생명과학 Ⅰ · 화학 Ⅰ 기출풀이"] },
+  };
+  const currHTML = () => `<details class="card"><summary style="cursor:pointer;font-weight:700;color:var(--pri)">리뉴젠 커리큘럼 (분기별 진도) 참고</summary>
+    <p class="note" style="margin-top:8px">리뉴젠 아카데미 홈페이지 커리큘럼 기준 (2027년 1월 확인). 세 개로 나뉜 반은 1분기 → 2분기 → 3분기 순서입니다. 다음 분기를 만들 때 과정 이름의 진도(예: 공통수학1 → 공통수학2)를 여기에 맞춰 고치세요.</p>
+    <div class="tw"><table><thead><tr><th>과목</th><th>반</th><th>진도</th></tr></thead><tbody>${Object.entries(CURR).map(([sub, m]) => Object.entries(m).map(([lv, list], i) => `<tr><td>${i ? "" : `<b>${sub}</b>`}</td><td>${lv}</td><td>${list.map(esc).join(list.length === 3 ? " → " : " · ")}</td></tr>`).join("")).join("")}</tbody></table></div></details>`;
   // "19:30" → "오후 7:30-8:20" (회당 50분)
   const timeText = (slot) => {
     const m = /^(\d{1,2}):(\d{2})$/.exec(slot || ""); if (!m) return slot || "";
@@ -154,7 +165,7 @@
       <div class="sticky"><div class="bar">
         <button class="btn pri" id="save" ${dirty ? "" : "disabled"}>저장</button>
         <button class="btn ${armApply ? "warn" : "pri"}" id="apply">${armApply ? "한 번 더 누르면 반영합니다" : "저장하고 로드맵에 반영"}</button>
-        <span class="cnt">${dirty ? "고친 내용이 아직 저장되지 않았습니다." : "저장됨"} · “반영”은 체크된 학생의 로드맵 ${esc(T.start_month.replace("-", "년 ") + "월")}이 들어 있는 칸을 이 배치로 바꿉니다.</span>
+        <span class="cnt">${dirty ? "고친 내용이 아직 저장되지 않았습니다." : "저장됨"} · “반영”은 체크된 학생의 로드맵 ${esc(T.start_month.replace(/^(\d{4})-0?(\d+)$/, "$1년 $2월"))}이 들어 있는 칸을 이 배치로 바꿉니다.</span>
       </div></div>`;
     bind();
   }
@@ -203,7 +214,7 @@
         <td class="cnt">${n}명</td>
         <td><button class="btn sm warn" data-del="${esc(c.id)}" ${n ? `title="학생 ${n}명에게서도 빠집니다"` : ""}>빼기</button></td></tr>`; }).join("")}
       </tbody></table></div>
-      <div class="bar" style="margin-top:10px"><button class="btn sm" id="addcls">+ 수업 추가</button></div></div>`;
+      <div class="bar" style="margin-top:10px"><button class="btn sm" id="addcls">+ 수업 추가</button></div></div>${currHTML()}`;
   }
 
   function newTermForm() {
@@ -214,7 +225,7 @@
       <label>로드맵 시작 달 <input id="n_sm" type="month" value="${esc(nx.sm)}"></label>
       ${last ? `<label class="ck"><input type="checkbox" id="n_cp" checked> “${esc(last.title)}” 수업 목록 복사</label><label class="ck"><input type="checkbox" id="n_cpa"> 학생 배치도 복사</label>` : ""}
       <button class="btn pri sm" id="n_go">만들기</button></div>
-      <p class="note" style="margin-top:8px">학사일정: 1분기 1월 말~4월 초 · 2분기 4월 중순~7월 초 · 3분기 9월 초~12월 초 (리뉴젠 아카데미 커리큘럼)</p></div>`;
+      <p class="note" style="margin-top:8px">학사일정: 1분기 1월 말~4월 초 · 2분기 4월 중순~7월 초 · 3분기 9월 초~12월 초 (리뉴젠 아카데미 커리큘럼). 복사한 뒤 <b>수업 목록 고치기</b>에서 진도(예: 공통수학1 → 공통수학2)를 바꾸세요.</p></div>${currHTML()}`;
   }
   function bindNew() {
     const go = document.getElementById("n_go"); if (!go) return;
